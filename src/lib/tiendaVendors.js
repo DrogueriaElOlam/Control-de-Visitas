@@ -305,7 +305,8 @@ function normalizeVisibilityConfig(raw) {
       excludedIds: Array.from(new Set((Array.isArray(globalRaw.excludedIds) ? globalRaw.excludedIds : []).map((x) => String(x)).filter(Boolean))),
       hideZeroPrice: Boolean(globalRaw.hideZeroPrice),
       hideDisponibleCodes: Boolean(globalRaw.hideDisponibleCodes),
-      hidePrices: Boolean(globalRaw.hidePrices)
+      hidePrices: Boolean(globalRaw.hidePrices),
+      watermarkEnabled: globalRaw.watermarkEnabled !== false
     },
     perVendor,
     updatedAt: raw?.updatedAt || ''
@@ -353,6 +354,8 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
     ? true
     : (priceMode === 'show' ? false : Boolean(normalized.global.hidePrices));
 
+  const watermarkEnabled = normalized.global.watermarkEnabled !== false;
+
   if (vendorEntry && vendorEntry.useCustom) {
     return {
       excludedIds: vendorEntry.excludedIds,
@@ -360,6 +363,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
       hideDisponibleCodes: vendorEntry.hideDisponibleCodes,
       hidePrices,
       priceMode,
+      watermarkEnabled,
       isCustom: true
     };
   }
@@ -369,6 +373,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
     hideDisponibleCodes: normalized.global.hideDisponibleCodes,
     hidePrices,
     priceMode,
+    watermarkEnabled,
     isCustom: false
   };
 }

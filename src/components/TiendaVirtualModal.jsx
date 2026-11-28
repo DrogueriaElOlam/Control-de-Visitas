@@ -301,13 +301,15 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         lockVendor: !canAdmin,
         sellersList: sellersPayload,
         allVendorsList: allVendorsPayload,
+        watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
         // Para vendedores regulares: impone las reglas de visibilidad en su propia tienda y en los enlaces que compartan
         enforcedVisibility: !canAdmin
           ? {
               excludedIds: activeEffectiveVisibility.excludedIds,
               hideZeroPrice: activeEffectiveVisibility.hideZeroPrice,
               hideDisponibleCodes: activeEffectiveVisibility.hideDisponibleCodes,
-              hidePrices: activeEffectiveVisibility.hidePrices
+              hidePrices: activeEffectiveVisibility.hidePrices,
+              watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false
             }
           : null,
         // Para Admin/Supervisor: sincroniza la preferencia del enlace que genere desde dentro de la tienda
@@ -316,7 +318,8 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               excludedIds: activeEffectiveVisibility.excludedIds,
               hideZeroPrice: activeEffectiveVisibility.hideZeroPrice,
               hideDisponibleCodes: activeEffectiveVisibility.hideDisponibleCodes,
-              hidePrices: activeEffectiveVisibility.hidePrices
+              hidePrices: activeEffectiveVisibility.hidePrices,
+              watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false
             }
           : null
       },
@@ -364,10 +367,12 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
           const nextCfg = {
             ...prev,
             global: {
+              ...(prev.global || {}),
               excludedIds: nextEx,
               hideZeroPrice: nextNz,
               hideDisponibleCodes: nextNd,
-              hidePrices: nextNp
+              hidePrices: nextNp,
+              watermarkEnabled: prev.global?.watermarkEnabled !== false
             }
           };
           saveVisibilityConfigToCloud(nextCfg).catch(() => {});
@@ -632,6 +637,35 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
       })
       .map((l) => l.id);
     applyDraftVisibilityRule(internalIds, editHideZeroPrice, editHideDisponibleCodes, true);
+  };
+
+  const isWatermarkEnabled = visibilityConfig.global?.watermarkEnabled !== false;
+
+  const handleToggleWatermark = async () => {
+    if (!canAdmin) return;
+    const nextEnabled = !isWatermarkEnabled;
+    const nextConfig = {
+      ...(visibilityConfig || {}),
+      global: {
+        ...(visibilityConfig?.global || {}),
+        watermarkEnabled: nextEnabled
+      }
+    };
+    setVisibilityConfig(nextConfig);
+    setSavingVisibility(true);
+    setErrorMsg('');
+    try {
+      const saved = await saveVisibilityConfigToCloud(nextConfig);
+      setVisibilityConfig(saved);
+      setStatusMsg(nextEnabled
+        ? '🛡️ Marca de agua centrada y bloqueo de descarga ACTIVADOS en toda la tienda.'
+        : 'Marca de agua DESACTIVADA: las imágenes se muestran limpias en toda la tienda y enlaces.');
+      setTimeout(() => setStatusMsg(''), 4500);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Error al actualizar la marca de agua en la nube.');
+    } finally {
+      setSavingVisibility(false);
+    }
   };
 
   const handleSaveVisibilityToCloud = async () => {
@@ -1236,6 +1270,30 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200'
                   }`}>
                     {shareFilterBadgeText}
+                  </span>
+                </button>
+              )}
+
+              {canAdmin && (
+                <button
+                  type="button"
+                  disabled={savingVisibility}
+                  onClick={handleToggleWatermark}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm disabled:opacity-60 ${
+                    isWatermarkEnabled
+                      ? 'bg-blue-50 hover:bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-700'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'
+                  }`}
+                  title={isWatermarkEnabled
+                    ? 'Marca de agua centrada y protección antidescarga ACTIVADAS. Clic para quitarla.'
+                    : 'Marca de agua DESACTIVADA. Clic para activar la marca de agua con el logotipo.'}
+                >
+                  <ShieldCheck size={13} className={isWatermarkEnabled ? 'text-blue-700 dark:text-blue-300' : 'text-slate-400'} />
+                  <span>Marca de Agua</span>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                    isWatermarkEnabled ? 'bg-blue-700 text-white' : 'bg-slate-400 text-white'
+                  }`}>
+                    {isWatermarkEnabled ? 'Activa' : 'Inactiva'}
                   </span>
                 </button>
               )}
