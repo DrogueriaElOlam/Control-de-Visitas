@@ -100,7 +100,12 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   // Control centralizado de visibilidad (Solo Admin / Supervisor -> Supabase -> Vendedores y Clientes)
   const [catalogLabs, setCatalogLabs] = useState([]);
   const [visibilityConfig, setVisibilityConfig] = useState(() => getStoredVisibilityConfig());
+  const latestVisibilityRef = useRef(visibilityConfig);
+  useEffect(() => {
+    latestVisibilityRef.current = visibilityConfig;
+  }, [visibilityConfig]);
   const [savingVisibility, setSavingVisibility] = useState(false);
+  const [priceAutoSaveFeedback, setPriceAutoSaveFeedback] = useState('');
   const [showShareFilterModal, setShowShareFilterModal] = useState(false);
   const [visibilityModalTab, setVisibilityModalTab] = useState('prices'); // 'prices' | 'labs'
   const [visibilityEditTarget, setVisibilityEditTarget] = useState('__global__'); // '__global__' | nombre del vendedor | tm:<id>
@@ -232,7 +237,10 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     }
 
     syncVisibilityConfigFromCloud().then((cloudVis) => {
-      if (cloudVis) setVisibilityConfig(cloudVis);
+      if (cloudVis) {
+        latestVisibilityRef.current = cloudVis;
+        setVisibilityConfig(cloudVis);
+      }
     });
 
     syncTelemarketingTeamFromCloud().then((cloudTm) => {
@@ -359,10 +367,12 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
 
       if (msg.type === 'OLAM_CATALOG_SHARE_PREFS_CHANGED') {
         if (!canAdmin) return; // Bloqueo estricto: vendedores nunca modifican visibilidad
+        // Solo actualizar reglas globales de laboratorios si el Admin está en Catálogo General
+        // y nunca sobrescribir global.hidePrices ni watermarkEnabled desde #modShare interno
+        if (activeProfileName) return;
         const nextEx = Array.isArray(msg.excludedIds) ? msg.excludedIds.map((x) => String(x)) : [];
         const nextNz = Boolean(msg.hideZeroPrice);
         const nextNd = Boolean(msg.hideDisponibleCodes);
-        const nextNp = Boolean(msg.hidePrices);
         setVisibilityConfig((prev) => {
           const nextCfg = {
             ...prev,
@@ -371,10 +381,11 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               excludedIds: nextEx,
               hideZeroPrice: nextNz,
               hideDisponibleCodes: nextNd,
-              hidePrices: nextNp,
+              hidePrices: Boolean(prev.global?.hidePrices),
               watermarkEnabled: prev.global?.watermarkEnabled !== false
             }
           };
+          latestVisibilityRef.current = nextCfg;
           saveVisibilityConfigToCloud(nextCfg).catch(() => {});
           return nextCfg;
         });
@@ -548,9 +559,41 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     });
   };
 
-  // Control rápido de precios: global (todos) o por vendedor individual
+  // Helper centralizado para guardar cambios de precios al instante en Supabase sin depender de un segundo clic
+  const persistPriceConfigChange = async (buildNextConfig, successLabel) => {
+    if (!canAdmin) return;
+    const baseCfg = latestVisibilityRef.current || visibilityConfig || {};
+    const nextCfg = buildNextConfig(baseCfg);
+    latestVisibilityRef.current = nextCfg;
+    setVisibilityConfig(nextCfg);
+    setSavingVisibility(true);
+    setErrorMsg('');
+    setPriceAutoSaveFeedback('');
+    try {
+      const saved = await saveVisibilityConfigToCloud(nextCfg);
+      latestVisibilityRef.current = saved;
+      setVisibilityConfig(saved);
+      setPriceAutoSaveFeedback(successLabel);
+      setStatusMsg(successLabel);
+      setTimeout(() => {
+        setPriceAutoSaveFeedback((curr) => (curr === successLabel ? '' : curr));
+        setStatusMsg((curr) => (curr === successLabel ? '' : curr));
+      }, 4500);
+    } catch (err) {
+      const errText = err?.message || 'Error al guardar la visibilidad de precios en Supabase.';
+      setErrorMsg(errText);
+      setPriceAutoSaveFeedback(`Error: ${errText}`);
+    } finally {
+      setSavingVisibility(false);
+    }
+  };
+
+  // Control rápido de precios: global (todos) o por vendedor individual (con auto-guardado en Supabase)
   const handleSetAllPricesVisibility = (shouldHideAll) => {
-    setVisibilityConfig((prev) => {
+    const label = shouldHideAll
+      ? 'Precios OCULTOS para TODOS guardados en la nube.'
+      : 'Precios VISIBLES para TODOS guardados en la nube.';
+    return persistPriceConfigChange((prev) => {
       const nextPerVendor = {};
       Object.entries(prev.perVendor || {}).forEach(([k, val]) => {
         nextPerVendor[k] = {
@@ -566,23 +609,27 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         },
         perVendor: nextPerVendor
       };
-    });
+    }, label);
   };
 
   const handleToggleGlobalCatalogPriceVisibility = (shouldHide) => {
-    setVisibilityConfig((prev) => ({
+    const label = shouldHide
+      ? 'Catálogo General actualizado en la nube: Precios OCULTOS.'
+      : 'Catálogo General actualizado en la nube: Precios VISIBLES.';
+    return persistPriceConfigChange((prev) => ({
       ...prev,
       global: {
         ...(prev.global || {}),
         hidePrices: Boolean(shouldHide)
       }
-    }));
+    }), label);
   };
 
   const handleToggleSingleVendorPriceVisibility = (vendorName, shouldShowPrice) => {
     const key = getCanonicalPhoneKey(vendorName || '');
     if (!key) return;
-    setVisibilityConfig((prev) => {
+    const label = `Precios ${shouldShowPrice ? 'VISIBLES' : 'OCULTOS'} para ${vendorName} guardados en la nube.`;
+    return persistPriceConfigChange((prev) => {
       const existing = prev.perVendor?.[key] || {};
       return {
         ...prev,
@@ -597,11 +644,11 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
           }
         }
       };
-    });
+    }, label);
   };
 
   const pricesSummaryStats = useMemo(() => {
-    const total = availableVendors.length;
+    const total = availableVendors.length + telemarketingTeam.length;
     let visibleCount = 0;
     let hiddenCount = 0;
     availableVendors.forEach((v) => {
@@ -609,9 +656,14 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
       if (resolved.hidePrices) hiddenCount++;
       else visibleCount++;
     });
+    telemarketingTeam.forEach((tm) => {
+      const resolved = resolveVisibilityForVendor(visibilityConfig, { id: tm.id, name: tm.name });
+      if (resolved.hidePrices) hiddenCount++;
+      else visibleCount++;
+    });
     const globalHidden = Boolean(visibilityConfig.global?.hidePrices);
     return { total, visibleCount, hiddenCount, globalHidden };
-  }, [availableVendors, visibilityConfig]);
+  }, [availableVendors, telemarketingTeam, visibilityConfig]);
 
   const pricesButtonBadgeText = useMemo(() => {
     if (pricesSummaryStats.total === 0) return pricesSummaryStats.globalHidden ? 'Ocultos' : 'Visibles';
@@ -641,31 +693,18 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
 
   const isWatermarkEnabled = visibilityConfig.global?.watermarkEnabled !== false;
 
-  const handleToggleWatermark = async () => {
-    if (!canAdmin) return;
+  const handleToggleWatermark = () => {
     const nextEnabled = !isWatermarkEnabled;
-    const nextConfig = {
-      ...(visibilityConfig || {}),
+    const label = nextEnabled
+      ? '🛡️ Marca de agua centrada y bloqueo de descarga ACTIVADOS en toda la tienda.'
+      : 'Marca de agua DESACTIVADA: las imágenes se muestran limpias en toda la tienda y enlaces.';
+    return persistPriceConfigChange((prev) => ({
+      ...prev,
       global: {
-        ...(visibilityConfig?.global || {}),
+        ...(prev.global || {}),
         watermarkEnabled: nextEnabled
       }
-    };
-    setVisibilityConfig(nextConfig);
-    setSavingVisibility(true);
-    setErrorMsg('');
-    try {
-      const saved = await saveVisibilityConfigToCloud(nextConfig);
-      setVisibilityConfig(saved);
-      setStatusMsg(nextEnabled
-        ? '🛡️ Marca de agua centrada y bloqueo de descarga ACTIVADOS en toda la tienda.'
-        : 'Marca de agua DESACTIVADA: las imágenes se muestran limpias en toda la tienda y enlaces.');
-      setTimeout(() => setStatusMsg(''), 4500);
-    } catch (err) {
-      setErrorMsg(err?.message || 'Error al actualizar la marca de agua en la nube.');
-    } finally {
-      setSavingVisibility(false);
-    }
+    }), label);
   };
 
   const handleSaveVisibilityToCloud = async () => {
@@ -677,7 +716,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     setSavingVisibility(true);
     setErrorMsg('');
     try {
-      const saved = await saveVisibilityConfigToCloud(visibilityConfig);
+      const targetCfg = latestVisibilityRef.current || visibilityConfig;
+      const saved = await saveVisibilityConfigToCloud(targetCfg);
+      latestVisibilityRef.current = saved;
       setVisibilityConfig(saved);
       setStatusMsg('¡Control de visibilidad guardado en la nube! Ya aplica automáticamente a tus vendedores y enlaces.');
       setTimeout(() => setStatusMsg(''), 4500);
@@ -929,39 +970,32 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const handleToggleTelemarketingPriceVisibility = async (member, isCurrentlyHidden) => {
+  const handleToggleTelemarketingPriceVisibility = (member, isCurrentlyHidden) => {
     if (!canAdmin || !member?.id) return;
-    const existing = visibilityConfig?.perVendor?.[member.id] || {};
-    const nextConfig = {
-      ...(visibilityConfig || {}),
-      perVendor: {
-        ...(visibilityConfig?.perVendor || {}),
-        [member.id]: {
-          useCustom: Boolean(existing.useCustom),
-          excludedIds: Array.isArray(existing.excludedIds)
-            ? existing.excludedIds
-            : (visibilityConfig?.global?.excludedIds || []),
-          hideZeroPrice: existing.hideZeroPrice != null
-            ? Boolean(existing.hideZeroPrice)
-            : Boolean(visibilityConfig?.global?.hideZeroPrice),
-          hideDisponibleCodes: existing.hideDisponibleCodes != null
-            ? Boolean(existing.hideDisponibleCodes)
-            : Boolean(visibilityConfig?.global?.hideDisponibleCodes),
-          priceMode: isCurrentlyHidden ? 'show' : 'hide'
+    const nextShow = Boolean(isCurrentlyHidden);
+    const label = `Precios ${nextShow ? 'VISIBLES' : 'OCULTOS'} para ${member.name} (Ejecutiva de Telemarketing) guardados en la nube.`;
+    return persistPriceConfigChange((prev) => {
+      const existing = prev.perVendor?.[member.id] || {};
+      return {
+        ...prev,
+        perVendor: {
+          ...(prev.perVendor || {}),
+          [member.id]: {
+            useCustom: Boolean(existing.useCustom),
+            excludedIds: Array.isArray(existing.excludedIds)
+              ? existing.excludedIds
+              : (prev.global?.excludedIds || []),
+            hideZeroPrice: existing.hideZeroPrice != null
+              ? Boolean(existing.hideZeroPrice)
+              : Boolean(prev.global?.hideZeroPrice),
+            hideDisponibleCodes: existing.hideDisponibleCodes != null
+              ? Boolean(existing.hideDisponibleCodes)
+              : Boolean(prev.global?.hideDisponibleCodes),
+            priceMode: nextShow ? 'show' : 'hide'
+          }
         }
-      }
-    };
-    setSavingVisibility(true);
-    try {
-      const savedCfg = await saveVisibilityConfigToCloud(nextConfig);
-      setVisibilityConfig(savedCfg);
-      setStatusMsg(`Precios ${!isCurrentlyHidden ? 'OCULTOS' : 'VISIBLES'} para ${member.name} (Ejecutiva de Telemarketing).`);
-      setTimeout(() => setStatusMsg(''), 3500);
-    } catch (err) {
-      setErrorMsg(err.message || 'No se pudo guardar visibilidad en la nube.');
-    } finally {
-      setSavingVisibility(false);
-    }
+      };
+    }, label);
   };
 
   const handleCopyShareLink = async () => {
@@ -2062,8 +2096,20 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                 {visibilityModalTab === 'prices' ? (
                   <>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      Elige exactamente qué vendedores pueden <strong>mostrar precios</strong> en sus tiendas (y en los enlaces a sus clientes), o bien oculta los precios para <strong>todos</strong>. Aunque los precios estén ocultos, <strong>los clientes sí pueden agregar productos al carrito y enviar su pedido</strong> para cotizar e interactuar con el vendedor.
+                      Elige qué vendedores, ejecutivas de Telemarketing o el Catálogo General pueden <strong>mostrar precios</strong> en sus tiendas y enlaces. <strong>Cada cambio se guarda automáticamente en Supabase al hacer clic</strong> y aplica aunque el enlace sea previo.
                     </p>
+
+                    {(savingVisibility || priceAutoSaveFeedback) && (
+                      <div className={`px-3 py-2 rounded-xl text-xs font-bold border ${
+                        priceAutoSaveFeedback.startsWith('Error:')
+                          ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-200'
+                          : savingVisibility
+                            ? 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
+                      }`}>
+                        {savingVisibility ? '⏳ Guardando regla de precios en Supabase...' : `✓ ${priceAutoSaveFeedback}`}
+                      </div>
+                    )}
 
                     {/* BOTONES RÁPIDOS DE 1 CLIC PARA TODOS */}
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
@@ -2073,16 +2119,18 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
+                          disabled={savingVisibility}
                           onClick={() => handleSetAllPricesVisibility(true)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-rose-600 hover:bg-rose-700 text-white shadow-sm cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white shadow-sm cursor-pointer"
                         >
                           <EyeOff size={13} />
                           <span>Ocultar precios a TODOS (nadie ve)</span>
                         </button>
                         <button
                           type="button"
+                          disabled={savingVisibility}
                           onClick={() => handleSetAllPricesVisibility(false)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white shadow-sm cursor-pointer"
                         >
                           <Eye size={13} />
                           <span>Mostrar precios a TODOS</span>
@@ -2104,8 +2152,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       </div>
                       <button
                         type="button"
+                        disabled={savingVisibility}
                         onClick={() => handleToggleGlobalCatalogPriceVisibility(!visibilityConfig.global?.hidePrices)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer transition-all border ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer transition-all border disabled:opacity-60 ${
                           visibilityConfig.global?.hidePrices
                             ? 'bg-rose-100 hover:bg-rose-200 text-rose-900 border-rose-300'
                             : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
@@ -2120,9 +2169,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-black text-slate-800 dark:text-slate-200">
-                          Control individual por vendedor ({pricesSummaryStats.visibleCount} visibles · {pricesSummaryStats.hiddenCount} ocultos)
+                          Control individual ({pricesSummaryStats.visibleCount} visibles · {pricesSummaryStats.hiddenCount} ocultos)
                         </span>
-                        <span className="text-[11px] text-slate-500">Haz clic para cambiar cada vendedor</span>
+                        <span className="text-[11px] text-slate-500">Auto-guarda en Supabase al hacer clic</span>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
@@ -2148,8 +2197,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                               </div>
                               <button
                                 type="button"
+                                disabled={savingVisibility}
                                 onClick={() => handleToggleSingleVendorPriceVisibility(v.name, isHidden)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer shrink-0 transition-all shadow-sm ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer shrink-0 transition-all shadow-sm disabled:opacity-60 ${
                                   isHidden
                                     ? 'bg-rose-600 hover:bg-rose-700 text-white'
                                     : 'bg-emerald-600 hover:bg-emerald-700 text-white'

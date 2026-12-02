@@ -4885,6 +4885,7 @@
                                 }
                                 applyStoreBranding();
                                 populateCartSellerSelect();
+                                syncCloudVisibilityForPublicClient();
                             }
                             return members;
                         })
@@ -4944,7 +4945,10 @@
                         var rawTmId = (activeSeller && (activeSeller.tmId || (activeSeller.type === 'telemarketing' ? activeSeller.id : '')))
                             ? String(activeSeller.tmId || activeSeller.id).trim()
                             : (params.get('tm') || '').trim();
-                        var vendorKey = normalizeText(rawVendorName).trim();
+                        var vendorKey = normalizeText(rawVendorName).replace(/\s+/g, ' ').trim();
+                        if (vendorKey === 'dany peres' || vendorKey === 'dany perez' || vendorKey === 'danny peres') {
+                            vendorKey = 'danny perez';
+                        }
 
                         var globalRule = (cfg.global && typeof cfg.global === 'object') ? cfg.global : { excludedIds: [], hideZeroPrice: false, hideDisponibleCodes: false, hidePrices: false };
                         var perVendorMap = (cfg.perVendor && typeof cfg.perVendor === 'object') ? cfg.perVendor : {};
@@ -4968,13 +4972,9 @@
                         var cloudNz = !!rule.hideZeroPrice;
                         var cloudNd = !!rule.hideDisponibleCodes;
 
-                        var urlHadNp = (params.get('np') === '1' || params.get('np') === 'true');
-                        // Respetar siempre la regla más reciente de precios configurada por el Admin/Supervisor en Supabase
+                        // Respetar siempre la regla más reciente de precios configurada por Admin/Supervisor en Supabase,
+                        // incluso si un enlace previo incluía &np=1
                         var nextHidePrices = cloudHidePrices;
-                        if (priceMode === 'inherit' && !globalRule.hidePrices && urlHadNp) {
-                            // Si el enlace venía con ?np=1 pero el Admin ya habilitó precios para todos, obedecer la nube (false)
-                            nextHidePrices = false;
-                        }
 
                         var nextWm = (cfg && cfg.global && cfg.global.watermarkEnabled === false) ? false : true;
                         setCachedWatermarkEnabled(nextWm);
@@ -5926,6 +5926,14 @@
                         shareSelection.hideZeroPrice = Boolean(msg.shareFilterPrefs.hideZeroPrice);
                         shareSelection.hideDisponibleCodes = Boolean(msg.shareFilterPrefs.hideDisponibleCodes);
                         shareSelection.hidePrices = Boolean(msg.shareFilterPrefs.hidePrices);
+                        try {
+                            localStorage.setItem(STORAGE_SHARE_LABS_PREF, JSON.stringify({
+                                excludedIds: Array.from(shareSelection.excludedSet),
+                                hideZeroPrice: shareSelection.hideZeroPrice,
+                                hideDisponibleCodes: shareSelection.hideDisponibleCodes,
+                                hidePrices: shareSelection.hidePrices
+                            }));
+                        } catch (eShareCache) {}
                         if ($('modShare') && $('modShare').classList.contains('open')) {
                             renderShareLabsList();
                             updateShareModalLink();
