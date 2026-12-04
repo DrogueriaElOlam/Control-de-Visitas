@@ -425,36 +425,32 @@ export default function VendorReportModal({
     return () => window.removeEventListener('olam_cash_reports_changed', handleCashReportsChanged);
   }, []);
 
-  // Obtener reportes de cobros en efectivo para el vendedor (función pura)
+  // Obtener reportes de cobros en efectivo GUARDADOS para el vendedor (solo del período exacto, nunca de otros días)
   const vendorCashReports = useMemo(() => {
     if (!selectedVendorName) return [];
     try {
-      const allForVendor = getCashReportsForVendor(selectedVendorName);
-      
+      const savedForVendor = getCashReportsForVendor(selectedVendorName, null, { onlySaved: true });
+
       if (periodType === 'daily') {
-        const dailyMatches = allForVendor.filter(r => r.date === selectedDate);
-        // Si hay del día exacto mostrarlos; de lo contrario si hay de hoy
-        if (dailyMatches.length > 0) return dailyMatches;
-        const todayMatches = allForVendor.filter(r => r.date === todayStr);
-        return todayMatches.length > 0 ? todayMatches : allForVendor.slice(0, 3);
+        return savedForVendor.filter(r => r.date === selectedDate);
       } else if (periodType === 'weekly') {
         const [sy, sm, sd] = selectedWeekStart.split('-').map(Number);
         const startDateObj = new Date(sy, (sm || 1) - 1, sd || 1, 12, 0, 0);
         const endDateObj = new Date(startDateObj);
         endDateObj.setDate(startDateObj.getDate() + 6);
         const endStr = getLocalDateString(endDateObj);
-        return allForVendor.filter(r => r.date >= selectedWeekStart && r.date <= endStr);
+        return savedForVendor.filter(r => r.date >= selectedWeekStart && r.date <= endStr);
       } else if (periodType === 'monthly') {
-        return allForVendor.filter(r => r.date && r.date.startsWith(selectedMonth));
+        return savedForVendor.filter(r => r.date && r.date.startsWith(selectedMonth));
       } else if (periodType === 'custom') {
-        return allForVendor.filter(r => r.date >= customStartDate && r.date <= customEndDate);
+        return savedForVendor.filter(r => r.date >= customStartDate && r.date <= customEndDate);
       }
-      return allForVendor;
+      return savedForVendor;
     } catch (e) {
       console.error('Error al obtener reportes de cobros en efectivo:', e);
       return [];
     }
-  }, [selectedVendorName, periodType, selectedDate, selectedWeekStart, selectedMonth, customStartDate, customEndDate, cashRefreshTick, todayStr]);
+  }, [selectedVendorName, periodType, selectedDate, selectedWeekStart, selectedMonth, customStartDate, customEndDate, cashRefreshTick]);
 
   // Manejador para borrar cuadro de cobros en efectivo si se guardó por error
   const handleDeleteCashReport = (reportId, reportDate, index) => {
@@ -2260,10 +2256,10 @@ export default function VendorReportModal({
               <div className="p-6 text-center bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
                 <Banknote size={36} className="mx-auto text-slate-400 mb-2 opacity-60" />
                 <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                  No hay reportes de cobros en efectivo registrados para este período
+                  No hay reportes de cobros en efectivo guardados para {periodType === 'daily' ? `el día ${selectedDate}` : 'este período'}
                 </p>
                 <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                  Los cobros en efectivo ingresados en el registro de visitas se transfieren automáticamente con su correlativo, o puedes crear un cuadro nuevo con fecha personalizada.
+                  Los cobros en efectivo de las visitas quedan como borrador en &ldquo;Cobros en Efectivo&rdquo;, pero solo se muestran aquí en su fecha exacta cuando el vendedor presiona &ldquo;Guardar Reporte&rdquo;.
                 </p>
                 <button
                   type="button"

@@ -21,7 +21,8 @@ import {
   getAllCashReports, 
   getCashReportsForVendor, 
   saveCashReport, 
-  createNewCashReport, 
+  buildEmptyCashDraft,
+  isCashReportSaved,
   deleteCashReport,
   syncCashFromVisits 
 } from '../lib/cashCollections';
@@ -55,8 +56,9 @@ export default function CashCollectionsModal({
   const [showNewDatePicker, setShowNewDatePicker] = useState(false);
   const [newReportDate, setNewReportDate] = useState(todayStr);
 
-  // Active report ID
+  // Active report ID & unsaved in-memory draft (no persist hasta presionar "Guardar Reporte")
   const [activeReportId, setActiveReportId] = useState(initialReportId || null);
+  const [localUnsavedDrafts, setLocalUnsavedDrafts] = useState({});
 
   // Success message state
   const [successMsg, setSuccessMsg] = useState('');
@@ -83,30 +85,33 @@ export default function CashCollectionsModal({
     return () => window.removeEventListener('olam_cash_reports_changed', handleCashReportsChanged);
   }, []);
 
-  // Sincronización automática de cobros en efectivo desde las visitas
+  // Sincronización silenciosa de borradores desde visitas con cobro en efectivo (sin publicarlos aún al Reporte General)
   useEffect(() => {
     if (isOpen && visits && visits.length > 0) {
-      syncCashFromVisits(visits, selectedVendorName);
+      syncCashFromVisits(visits, selectedVendorName, true);
       setSyncTick(prev => prev + 1);
     }
   }, [isOpen, visits, selectedVendorName]);
 
-  // Load all reports for this vendor
+  // Load all reports + any local unsaved draft for this vendor
   const vendorReports = useMemo(() => {
     const list = getCashReportsForVendor(selectedVendorName);
-    return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  }, [selectedVendorName, successMsg, syncTick]);
+    const localExtra = Object.values(localUnsavedDrafts).filter(
+      (d) => d && d.vendorName === selectedVendorName && !list.some((r) => r.id === d.id)
+    );
+    return [...list, ...localExtra].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [selectedVendorName, successMsg, syncTick, localUnsavedDrafts]);
 
-  // Set active report if none is selected
+  // Select active report cleanly; if none exists yet, build an unsaved draft in memory only
   useEffect(() => {
     if (vendorReports.length > 0) {
       if (!activeReportId || !vendorReports.some(r => r.id === activeReportId)) {
         setActiveReportId(vendorReports[0].id);
       }
     } else {
-      // Auto-create today's report if empty
-      const created = createNewCashReport(selectedVendorName, todayStr);
-      setActiveReportId(created.id);
+      const localDraft = buildEmptyCashDraft(selectedVendorName, todayStr);
+      setLocalUnsavedDrafts((prev) => ({ ...prev, [localDraft.id]: localDraft }));
+      setActiveReportId(localDraft.id);
     }
   }, [vendorReports, selectedVendorName, todayStr]);
 
@@ -187,24 +192,31 @@ export default function CashCollectionsModal({
     });
   };
 
-  // Save report
+  // Save report (marks explicit Save so it appears exclusively on its own date in General Report)
   const handleSave = () => {
     if (!draftReport) return;
-    const saved = saveCashReport(draftReport, true);
-    setSuccessMsg('¡Reporte de Cobros en Efectivo modificado y guardado con éxito!');
-    setTimeout(() => setSuccessMsg(''), 3500);
+    const saved = saveCashReport(draftReport, isAdmin);
+    setLocalUnsavedDrafts((prev) => {
+      if (!prev[draftReport.id]) return prev;
+      const copy = { ...prev };
+      delete copy[draftReport.id];
+      return copy;
+    });
+    setSyncTick(prev => prev + 1);
+    setSuccessMsg(`¡Reporte de Cobros en Efectivo (${saved?.date || draftReport.date}) guardado y visible en el Reporte General de ese día!`);
+    setTimeout(() => setSuccessMsg(''), 4000);
     if (onReportsUpdated) onReportsUpdated(saved);
   };
 
-  // Create new report for specified date
+  // Create new report draft in memory for specified date (not published until Guardar Reporte is clicked)
   const handleCreateNewReport = () => {
     if (!newReportDate) return;
-    const created = createNewCashReport(selectedVendorName, newReportDate);
+    const created = buildEmptyCashDraft(selectedVendorName, newReportDate);
+    setLocalUnsavedDrafts((prev) => ({ ...prev, [created.id]: created }));
     setActiveReportId(created.id);
     setShowNewDatePicker(false);
-    setSuccessMsg(`¡Nuevo reporte creado para la fecha ${newReportDate}!`);
-    setTimeout(() => setSuccessMsg(''), 3500);
-    if (onReportsUpdated) onReportsUpdated(created);
+    setSuccessMsg(`Borrador creado para ${newReportDate}. Ingresa los datos y presiona "Guardar Reporte" para publicarlo.`);
+    setTimeout(() => setSuccessMsg(''), 4000);
   };
 
   // Print current table directly
@@ -216,13 +228,22 @@ export default function CashCollectionsModal({
   const handleDeleteReport = () => {
     if (!draftReport || !draftReport.id) return;
     if (window.confirm(`¿Estás seguro de que deseas eliminar este cuadro de cobros en efectivo (${draftReport.date})?`)) {
-      const remaining = deleteCashReport(draftReport.id);
+      if (localUnsavedDrafts[draftReport.id]) {
+        setLocalUnsavedDrafts((prev) => {
+          const copy = { ...prev };
+          delete copy[draftReport.id];
+          return copy;
+        });
+      }
+      deleteCashReport(draftReport.id);
+      const remainingForVendor = getCashReportsForVendor(selectedVendorName);
       setSuccessMsg('Cuadro de cobros eliminado correctamente');
-      if (remaining.length > 0) {
-        setActiveReportId(remaining[0].id);
+      if (remainingForVendor.length > 0) {
+        setActiveReportId(remainingForVendor[0].id);
       } else {
-        const created = createNewCashReport(selectedVendorName, todayStr);
-        setActiveReportId(created.id);
+        const freshDraft = buildEmptyCashDraft(selectedVendorName, todayStr);
+        setLocalUnsavedDrafts((prev) => ({ ...prev, [freshDraft.id]: freshDraft }));
+        setActiveReportId(freshDraft.id);
       }
       setTimeout(() => setSuccessMsg(''), 3000);
       if (onReportsUpdated) onReportsUpdated(null);
@@ -340,7 +361,7 @@ export default function CashCollectionsModal({
                 >
                   {vendorReports.map(r => (
                     <option key={r.id} value={r.id}>
-                      📅 {r.date} — Total: Q{(r.total || 0).toFixed(2)} ({r.rows?.length || 0} boletas)
+                      📅 {r.date} — Q{(r.total || 0).toFixed(2)} ({r.rows?.length || 0} boletas) · {isCashReportSaved(r) ? '🟢 Guardado' : '🟡 Borrador'}
                     </option>
                   ))}
                 </select>
@@ -393,7 +414,19 @@ export default function CashCollectionsModal({
           
           {draftReport ? (
             <div className="space-y-5">
-              
+              {/* Indicador claro: Borrador pendiente vs Guardado en Reporte General */}
+              <div className={`px-4 py-2.5 rounded-2xl border text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+                isCashReportSaved(draftReport)
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+              }`}>
+                <span>
+                  {isCashReportSaved(draftReport)
+                    ? `🟢 Guardado: este cuadro ya aparece en el Reporte General del día ${draftReport.date}.`
+                    : `🟡 Borrador pre-llenado: NO se mostrará en el Reporte General del día ${draftReport.date} hasta que presiones "Guardar Reporte".`}
+                </span>
+              </div>
+
               {/* Table Card (Reflecting the PDF layout with rich aesthetics) */}
               <div className="bg-white dark:bg-slate-850 rounded-2xl border-2 border-slate-300 dark:border-slate-700 shadow-lg overflow-hidden">
                 

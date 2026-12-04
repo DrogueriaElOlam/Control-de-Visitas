@@ -84,13 +84,30 @@ export function saveAllCashReports(reports, silent = false) {
   }
 }
 
-// Get reports filtered by vendor and optional date
-export function getCashReportsForVendor(vendorName, date = null) {
-  const all = getAllCashReports();
+export function isCashReportSaved(report) {
+  if (!report || typeof report !== 'object') return false;
+  if (report.savedExplicit === true || report.isSaved === true) return true;
+  if (report.isDraft === true || report.savedExplicit === false) return false;
+  // Compatibilidad con cuadros históricos previos donde saveCashReport marcaba isModifiedByAdmin: true
+  if (report.isModifiedByAdmin === true) {
+    const rows = report.rows || report.items || [];
+    const total = Number(report.total) || rows.reduce((s, r) => s + (Number(r.monto) || 0), 0);
+    return total > 0 || rows.some(r => String(r.boleta || '').trim().length > 0);
+  }
+  return false;
+}
+
+// Get reports filtered by vendor, optional date, and optional onlySaved flag
+export function getCashReportsForVendor(vendorName, date = null, options = {}) {
+  const { onlySaved = false } = options || {};
+  let all = getAllCashReports();
+  if (onlySaved) {
+    all = all.filter(isCashReportSaved);
+  }
   if (!vendorName) return all;
-  
+
   const normVendor = vendorName.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  
+
   return all.filter(rep => {
     const repNorm = (rep.vendorName || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const vendorMatch = repNorm === normVendor || repNorm.includes(normVendor) || normVendor.includes(repNorm);
@@ -102,49 +119,55 @@ export function getCashReportsForVendor(vendorName, date = null) {
   });
 }
 
-// Create an empty new report structure
-export function createNewCashReport(vendorName, date = null) {
+// Build an in-memory unsaved draft without writing empty records to localStorage or Supabase
+export function buildEmptyCashDraft(vendorName, date = null) {
   const reportDate = date || getLocalDateString();
-  const all = getAllCashReports();
-
-  // Create new unique report
-  const newReport = {
+  const rows = [
+    {
+      id: `row_${Date.now()}_1`,
+      no: 1,
+      boleta: '',
+      banco: 'Banco Industrial (Bi)',
+      monto: 0,
+      clientName: ''
+    }
+  ];
+  return {
     id: `cash_rep_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     title: 'Reporte Cobros en Efectivo',
     vendorName: vendorName || 'General',
     date: reportDate,
-    rows: [
-      {
-        id: `row_${Date.now()}_1`,
-        no: 1,
-        boleta: '',
-        banco: 'Banco Industrial (Bi)',
-        monto: 0,
-        clientName: ''
-      }
-    ],
+    rows,
+    items: rows,
     total: 0,
     observaciones: '',
     observations: '',
+    savedExplicit: false,
+    isSaved: false,
+    isDraft: true,
+    isModifiedByAdmin: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
-  newReport.items = newReport.rows;
+}
 
-  all.push(newReport);
-  saveAllCashReports(all);
+// Create an empty new report structure (opt-in persist)
+export function createNewCashReport(vendorName, date = null, persist = true) {
+  const newReport = buildEmptyCashDraft(vendorName, date);
+  if (persist) {
+    const all = getAllCashReports();
+    all.push(newReport);
+    saveAllCashReports(all);
+  }
   return newReport;
 }
 
-// Directly record a cash collection coming from a registered visit
-export function addCashRecordFromVisit({ vendorName, visitDate, monto, clientName, boleta = '', observations = '', visitId = '', silent = false }) {
+function upsertCashRowIntoReports(allReports, { vendorName, visitDate, monto, clientName, boleta = '', observations = '', visitId = '' }) {
   const cashNum = Number(monto) || 0;
-  if (cashNum <= 0) return null;
+  if (cashNum <= 0) return { report: null, changed: false };
 
   const date = visitDate || getLocalDateString();
   const vendor = vendorName || 'General';
-  const allReports = getAllCashReports();
-
   const normVendor = vendor.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   let rep = allReports.find(r => {
@@ -173,51 +196,69 @@ export function addCashRecordFromVisit({ vendorName, visitDate, monto, clientNam
       total: cashNum,
       observaciones: observations ? `Cobro recaudado: ${clientName || 'Cliente'}` : '',
       observations: observations ? `Cobro recaudado: ${clientName || 'Cliente'}` : '',
+      // Permanece como borrador hasta que el vendedor presione explícitamente "Guardar Reporte"
+      savedExplicit: false,
+      isSaved: false,
+      isDraft: true,
+      isModifiedByAdmin: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
     rep.items = rep.rows;
     allReports.push(rep);
-  } else {
-    rep.rows = rep.rows || rep.items || [];
-    // Si la única fila existente tiene monto 0 y boleta vacía, reutilizarla
-    if (rep.rows.length === 1 && (Number(rep.rows[0].monto) === 0 || !rep.rows[0].monto) && !rep.rows[0].boleta) {
-      rep.rows[0].monto = cashNum;
-      rep.rows[0].clientName = clientName || '';
-      rep.rows[0].boleta = String(boleta || '').replace(/\D/g, '');
-      rep.rows[0].visitId = visitId || `vis_${Date.now()}`;
-    } else {
-      // Verificar si ya existe este cobro por visitId o por cliente (evitando duplicar si el admin modificó el monto)
-      const exists = rep.rows.some(r => 
-        (visitId && r.visitId && String(r.visitId) === String(visitId)) || 
-        (clientName && r.clientName && r.clientName.trim().toLowerCase() === clientName.trim().toLowerCase() && (r.isModified || Math.abs((Number(r.monto) || 0) - cashNum) < 0.01))
-      );
-      if (!exists) {
-        rep.rows.push({
-          id: `row_${Date.now()}_${rep.rows.length + 1}`,
-          no: rep.rows.length + 1,
-          boleta: String(boleta || '').replace(/\D/g, ''),
-          banco: 'Banco Industrial (Bi)',
-          monto: cashNum,
-          clientName: clientName || '',
-          visitId: visitId || `vis_${Date.now()}`
-        });
-      }
-    }
+    return { report: rep, changed: true };
+  }
 
+  rep.rows = rep.rows || rep.items || [];
+  let changed = false;
+
+  if (rep.rows.length === 1 && (Number(rep.rows[0].monto) === 0 || !rep.rows[0].monto) && !rep.rows[0].boleta) {
+    rep.rows[0].monto = cashNum;
+    rep.rows[0].clientName = clientName || '';
+    rep.rows[0].boleta = String(boleta || '').replace(/\D/g, '');
+    rep.rows[0].visitId = visitId || `vis_${Date.now()}`;
+    changed = true;
+  } else {
+    const exists = rep.rows.some(r =>
+      (visitId && r.visitId && String(r.visitId) === String(visitId)) ||
+      (clientName && r.clientName && r.clientName.trim().toLowerCase() === clientName.trim().toLowerCase() && (r.isModified || Math.abs((Number(r.monto) || 0) - cashNum) < 0.01))
+    );
+    if (!exists) {
+      rep.rows.push({
+        id: `row_${Date.now()}_${rep.rows.length + 1}`,
+        no: rep.rows.length + 1,
+        boleta: String(boleta || '').replace(/\D/g, ''),
+        banco: 'Banco Industrial (Bi)',
+        monto: cashNum,
+        clientName: clientName || '',
+        visitId: visitId || `vis_${Date.now()}`
+      });
+      changed = true;
+    }
+  }
+
+  if (changed) {
     rep.rows = rep.rows.map((r, idx) => ({ ...r, no: idx + 1 }));
     rep.total = rep.rows.reduce((sum, r) => sum + (Number(r.monto) || 0), 0);
     rep.items = rep.rows;
     rep.observations = rep.observaciones;
     rep.updatedAt = new Date().toISOString();
   }
-
-  saveAllCashReports(allReports, silent);
-  return rep;
+  return { report: rep, changed };
 }
 
-// Save or update an existing report (with Admin modification support)
-export function saveCashReport(report, isByAdmin = true) {
+// Directly record a cash collection coming from a registered visit (stays as draft until Guardar Reporte)
+export function addCashRecordFromVisit({ vendorName, visitDate, monto, clientName, boleta = '', observations = '', visitId = '', silent = false }) {
+  const allReports = getAllCashReports();
+  const { report, changed } = upsertCashRowIntoReports(allReports, { vendorName, visitDate, monto, clientName, boleta, observations, visitId });
+  if (changed) {
+    saveAllCashReports(allReports, silent);
+  }
+  return report;
+}
+
+// Save or update an existing report (explicit user/admin Save publishes it for that date's General Report)
+export function saveCashReport(report, isByAdmin = false) {
   if (!report || !report.id) return null;
   const all = getAllCashReports();
   
@@ -232,6 +273,7 @@ export function saveCashReport(report, isByAdmin = true) {
 
   const total = rows.reduce((sum, r) => sum + r.monto, 0);
   const obs = report.observaciones || report.observations || '';
+  const nowIso = new Date().toISOString();
 
   const updatedReport = {
     ...report,
@@ -240,9 +282,13 @@ export function saveCashReport(report, isByAdmin = true) {
     total,
     observaciones: obs,
     observations: obs,
+    savedExplicit: true,
+    isSaved: true,
+    isDraft: false,
+    savedAt: report.savedAt || nowIso,
     isModifiedByAdmin: isByAdmin ? true : !!report.isModifiedByAdmin,
-    modifiedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    modifiedAt: nowIso,
+    updatedAt: nowIso
   };
 
   const idx = all.findIndex(r => r.id === report.id);
@@ -363,15 +409,18 @@ export function deleteCashReport(reportId) {
   return filtered;
 }
 
-// Automatically sync cash collections recorded in visits into cash reports
+// Automatically sync cash collections recorded in visits into cash drafts (single batched write)
 export function syncCashFromVisits(visits = [], currentVendorName = null, silent = false) {
   if (!Array.isArray(visits) || visits.length === 0) return getAllCashReports();
 
-  // Filter visits that collected cash
   const cashVisits = visits.filter(v => {
     const cash = Number(v.collectionCash || v.collectionAmounts?.efectivo || 0);
     return cash > 0;
   });
+  if (cashVisits.length === 0) return getAllCashReports();
+
+  const allReports = getAllCashReports();
+  let anyChanged = false;
 
   cashVisits.forEach(v => {
     const vendor = v.vendorName || currentVendorName || 'General';
@@ -379,17 +428,21 @@ export function syncCashFromVisits(visits = [], currentVendorName = null, silent
     const cashAmount = Number(v.collectionCash || v.collectionAmounts?.efectivo || 0);
     const visitId = String(v.id || v.clientName);
 
-    addCashRecordFromVisit({
+    const { changed } = upsertCashRowIntoReports(allReports, {
       vendorName: vendor,
       visitDate: date,
       monto: cashAmount,
       clientName: v.clientName,
       boleta: v.collectionBoleta || '',
       observations: v.observations || '',
-      visitId: visitId,
-      silent: silent
+      visitId: visitId
     });
+    if (changed) anyChanged = true;
   });
+
+  if (anyChanged) {
+    saveAllCashReports(allReports, silent);
+  }
 
   return getAllCashReports();
 }
