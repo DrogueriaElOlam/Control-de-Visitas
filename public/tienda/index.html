@@ -1785,6 +1785,91 @@
             display: block;
             margin: 0 auto;
         }
+
+        /* TEMPORIZADOR DE ENLACE PRIVADO Y PANTALLA DE BLOQUEO */
+        .link-timer-bar {
+            background: linear-gradient(90deg, #1e1b4b, #312e81);
+            color: #f8fafc;
+            padding: 7px 16px;
+            font-size: 12.5px;
+            font-weight: 700;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            border-bottom: 2px solid #f59e0b;
+            text-align: center;
+        }
+        .link-timer-bar.show { display: flex; }
+        .link-timer-bar.warn {
+            background: linear-gradient(90deg, #78350f, #92400e);
+            border-bottom-color: #ef4444;
+        }
+        .link-timer-pill {
+            background: #f59e0b;
+            color: #0f172a;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-family: monospace;
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+        }
+        body.link-gate-checking .catalog-wrap,
+        body.link-gate-checking .toolbar,
+        body.link-gate-locked .catalog-wrap,
+        body.link-gate-locked .toolbar,
+        body.link-gate-locked #btnCart,
+        body.link-gate-locked #btnShareCatalog,
+        body.link-gate-locked #fabWhatsapp,
+        body.link-gate-locked #sellerBannerWa {
+            display: none !important;
+        }
+        .link-gate-overlay {
+            max-width: 520px;
+            margin: 34px auto;
+            padding: 28px 22px;
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 18px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
+            text-align: center;
+        }
+        .link-gate-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 999px;
+            margin: 0 auto 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+        .link-gate-icon.checking {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+        .link-gate-title {
+            margin: 0 0 8px;
+            font-size: 20px;
+            font-weight: 900;
+            color: #0f172a;
+        }
+        .link-gate-desc {
+            margin: 0 0 18px;
+            font-size: 13.5px;
+            line-height: 1.55;
+            color: #475569;
+        }
+        .link-gate-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
     </style>
 </head>
 <body>
@@ -1891,6 +1976,28 @@
             <a id="sellerBannerWa" href="#" target="_blank" rel="noopener" class="seller-banner-wa">
                 <i class="fa fa-whatsapp" style="font-size:15px;"></i> Si tienes dudas o necesitas apoyo para realizar tu pedido, contacta a tu asesor
             </a>
+        </div>
+    </div>
+
+    <!-- TEMPORIZADOR EN VIVO PARA ENLACES CON TIEMPO LIMITADO -->
+    <div id="linkTimerBar" class="link-timer-bar">
+        <i class="fa fa-clock-o"></i>
+        <span id="linkTimerText">Enlace temporal activo — El catálogo se cerrará en:</span>
+        <span id="linkTimerCountdown" class="link-timer-pill">--:--:--</span>
+    </div>
+
+    <!-- PANTALLA DE VERIFICACIÓN O BLOQUEO POR ENLACE QUEMADO / EXPIRADO -->
+    <div id="linkGateOverlay" class="link-gate-overlay" style="display:none;">
+        <div id="linkGateIcon" class="link-gate-icon"><i class="fa fa-lock"></i></div>
+        <h2 id="linkGateTitle" class="link-gate-title">Enlace Temporal Expirado</h2>
+        <p id="linkGateDesc" class="link-gate-desc"></p>
+        <div class="link-gate-actions">
+            <a id="linkGateWaBtn" href="#" target="_blank" rel="noopener" class="btn btn-success" style="display:none;text-decoration:none;">
+                <i class="fa fa-whatsapp"></i> Pedir más tiempo al Asesor
+            </a>
+            <button id="linkGateRetryBtn" type="button" class="btn btn-primary" style="display:none;">
+                <i class="fa fa-refresh"></i> Verificar nuevamente
+            </button>
         </div>
     </div>
 
@@ -3081,8 +3188,12 @@
                                 renderLabsManagerList();
                             }
                         }
-                    }).catch(function () {});
-                } catch (e) {}
+                    }).catch(function () {
+                        verifyAndEnforcePublicLinkTimer(false);
+                    });
+                } catch (e) {
+                    verifyAndEnforcePublicLinkTimer(false);
+                }
             }
 
             function saveLabOverridesToCloud(ops) {
@@ -4463,7 +4574,10 @@
                 allowAdmin: false,
                 lockedVendor: null,
                 displayVendor: null,
-                allVendorsList: []
+                allVendorsList: [],
+                shareTimerMode: 'unlimited',
+                shareTimerHours: 0,
+                cachedVisibilityConfig: null
             };
 
             function canUseAdminButton() {
@@ -4921,6 +5035,423 @@
                 }
             }
 
+            function buildPublicLinkGateWaHref(seller, messageText) {
+                var ph = seller && seller.phone ? String(seller.phone).replace(/[^\d]/g, '') : '';
+                if (!ph && data.tel2) ph = String(data.tel2).replace(/[^\d]/g, '');
+                if (ph) {
+                    return 'https://api.whatsapp.com/send?phone=' + encodeURIComponent(ph) + '&text=' + encodeURIComponent(messageText);
+                }
+                return 'https://api.whatsapp.com/send?text=' + encodeURIComponent(messageText);
+            }
+
+            function resolveVendorTimerFromCloudCfg(cfg, rawVendorName, rawTmId) {
+                var globalRule = (cfg && cfg.global && typeof cfg.global === 'object') ? cfg.global : {};
+                var perVendorMap = (cfg && cfg.perVendor && typeof cfg.perVendor === 'object') ? cfg.perVendor : {};
+                var vendorKey = normalizeText(rawVendorName || '').replace(/\s+/g, ' ').trim();
+                if (vendorKey === 'dany peres' || vendorKey === 'dany perez' || vendorKey === 'danny peres') {
+                    vendorKey = 'danny perez';
+                }
+                var isTm = Boolean(rawTmId);
+                var vendorEntry = null;
+                if (rawTmId) {
+                    var cleanTmKey = normalizeText(String(rawTmId));
+                    vendorEntry = perVendorMap[cleanTmKey] || perVendorMap[rawTmId] || perVendorMap['tm:' + rawTmId] || null;
+                }
+                if (!vendorEntry && vendorKey) {
+                    vendorEntry = perVendorMap[vendorKey] || null;
+                }
+                if (vendorEntry && vendorEntry.timerMode === 'hours' && Number(vendorEntry.timerHours) > 0) {
+                    return Number(vendorEntry.timerHours);
+                }
+                if (vendorEntry && vendorEntry.timerMode === 'unlimited') {
+                    return 0;
+                }
+                if (!isTm && globalRule.timerMode === 'hours' && Number(globalRule.timerHours) > 0) {
+                    return Number(globalRule.timerHours);
+                }
+                return 0;
+            }
+
+            var temporalLinkState = {
+                checking: false,
+                locked: false,
+                token: '',
+                cloudRowId: null,
+                record: null,
+                countdownInterval: null,
+                pollInterval: null
+            };
+
+            function stopTemporalLinkIntervals() {
+                if (temporalLinkState.countdownInterval) {
+                    clearInterval(temporalLinkState.countdownInterval);
+                    temporalLinkState.countdownInterval = null;
+                }
+                if (temporalLinkState.pollInterval) {
+                    clearInterval(temporalLinkState.pollInterval);
+                    temporalLinkState.pollInterval = null;
+                }
+            }
+
+            function showLinkGateScreen(mode, title, desc, sellerObj) {
+                var overlay = $('linkGateOverlay');
+                var iconEl = $('linkGateIcon');
+                var titleEl = $('linkGateTitle');
+                var descEl = $('linkGateDesc');
+                var waBtn = $('linkGateWaBtn');
+                var retryBtn = $('linkGateRetryBtn');
+                var timerBar = $('linkTimerBar');
+
+                if (mode === 'checking') {
+                    document.body.classList.add('link-gate-checking');
+                    document.body.classList.remove('link-gate-locked');
+                    if (timerBar) timerBar.classList.remove('show');
+                    if (iconEl) {
+                        iconEl.className = 'link-gate-icon checking';
+                        iconEl.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+                    }
+                    if (titleEl) titleEl.textContent = title || 'Verificando vigencia del enlace...';
+                    if (descEl) descEl.textContent = desc || 'Un momento por favor...';
+                    if (waBtn) waBtn.style.display = 'none';
+                    if (retryBtn) retryBtn.style.display = 'none';
+                    if (overlay) overlay.style.display = 'block';
+                    return;
+                }
+
+                if (mode === 'open') {
+                    temporalLinkState.locked = false;
+                    document.body.classList.remove('link-gate-checking');
+                    document.body.classList.remove('link-gate-locked');
+                    if (overlay) overlay.style.display = 'none';
+                    return;
+                }
+
+                // mode === 'locked'
+                temporalLinkState.locked = true;
+                stopTemporalLinkIntervals();
+                document.body.classList.remove('link-gate-checking');
+                document.body.classList.add('link-gate-locked');
+                if (timerBar) timerBar.classList.remove('show');
+                try {
+                    closeModal('modDetail');
+                    closeModal('modCart');
+                    closeModal('modShare');
+                } catch (e) {}
+
+                if (iconEl) {
+                    iconEl.className = 'link-gate-icon';
+                    iconEl.innerHTML = '<i class="fa fa-lock"></i>';
+                }
+                if (titleEl) titleEl.textContent = title || 'Enlace Expirado o Quemado';
+                if (descEl) descEl.textContent = desc || 'Este enlace temporal ya cumplió su tiempo límite y quedó bloqueado.';
+                if (waBtn) {
+                    var sellerDisplay = sellerObj && sellerObj.name ? sellerObj.name : 'tu asesor';
+                    var waMsg = 'Hola ' + sellerDisplay + ', el enlace del catálogo virtual (' + (temporalLinkState.token || 'temporal') + ') ya expiró y me gustaría solicitar autorización de más tiempo para poder seguir revisándolo.';
+                    waBtn.href = buildPublicLinkGateWaHref(sellerObj, waMsg);
+                    waBtn.style.display = 'inline-flex';
+                }
+                if (retryBtn) retryBtn.style.display = 'inline-flex';
+                if (overlay) overlay.style.display = 'block';
+
+                // Re-verificar cada 20s por si el Admin autoriza más horas mientras la pantalla está abierta
+                temporalLinkState.pollInterval = setInterval(function () {
+                    verifyAndEnforcePublicLinkTimer(true);
+                }, 20000);
+            }
+
+            function formatCountdownHMS(ms) {
+                var totalSec = Math.max(0, Math.floor(ms / 1000));
+                var h = Math.floor(totalSec / 3600);
+                var m = Math.floor((totalSec % 3600) / 60);
+                var s = totalSec % 60;
+                return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+            }
+
+            function markTemporalLinkBurnedInSupabase(rowId, sd, reason) {
+                if (!rowId || !sd) return;
+                try {
+                    if (sd.token) localStorage.setItem('olam_burned_lt_' + sd.token, '1');
+                } catch (e) {}
+                var nextSd = Object.assign({}, sd, {
+                    unlimited: false,
+                    burned: true,
+                    burnedAt: new Date().toISOString(),
+                    burnedReason: reason || 'expired'
+                });
+                fetch(SUPA_LOG_URL + '/rest/v1/daily_supervision_history?id=eq.' + encodeURIComponent(rowId), {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPA_LOG_KEY,
+                        'Authorization': 'Bearer ' + SUPA_LOG_KEY,
+                        'Prefer': 'return=minimal'
+                    },
+                    body: JSON.stringify({ supervision_data: nextSd })
+                }).catch(function () {});
+            }
+
+            function startLiveCountdownForLink(rowId, sd, sellerObj) {
+                stopTemporalLinkIntervals();
+                var timerBar = $('linkTimerBar');
+                var timerCd = $('linkTimerCountdown');
+                var timerTxt = $('linkTimerText');
+                var expMs = Date.parse(sd.expiresAt);
+                if (!Number.isFinite(expMs)) return;
+
+                if (timerTxt) {
+                    var who = (sellerObj && sellerObj.name) ? (' (' + sellerObj.name + ')') : '';
+                    timerTxt.textContent = 'Enlace temporal activo' + who + ' — Tiempo restante:';
+                }
+
+                function tick() {
+                    var diff = expMs - Date.now();
+                    if (diff <= 0) {
+                        markTemporalLinkBurnedInSupabase(rowId, sd, 'expired');
+                        showLinkGateScreen(
+                            'locked',
+                            '⏱️ Tiempo Agotado — Enlace Quemado',
+                            'Este catálogo temporal superó el límite de ' + (sd.durationHours || 1) + ' hora(s) y el enlace fue quemado automáticamente. Pide autorización de más tiempo a ' + ((sellerObj && sellerObj.name) ? sellerObj.name : 'tu ejecutivo') + ' para volver a verlo.',
+                            sellerObj
+                        );
+                        return;
+                    }
+                    if (timerBar) {
+                        timerBar.classList.add('show');
+                        timerBar.classList.toggle('warn', diff <= 15 * 60000);
+                    }
+                    if (timerCd) {
+                        timerCd.textContent = formatCountdownHMS(diff);
+                    }
+                }
+
+                tick();
+                temporalLinkState.countdownInterval = setInterval(tick, 1000);
+                temporalLinkState.pollInterval = setInterval(function () {
+                    verifyAndEnforcePublicLinkTimer(true);
+                }, 20000);
+            }
+
+            function registerTemporalLinkInCloud(sellerObj, durationHours) {
+                var hrs = Number(durationHours) || 0;
+                if (hrs <= 0) return Promise.resolve('');
+                var token = 'TL_' + Date.now().toString(36).toUpperCase() + '_' + Math.random().toString(36).slice(2, 6).toUpperCase();
+                var sellerName = (sellerObj && sellerObj.name) ? String(sellerObj.name).trim() : 'Catálogo General';
+                var sellerPhone = (sellerObj && sellerObj.phone) ? String(sellerObj.phone).replace(/[^\d]/g, '') : '';
+                var tmId = (sellerObj && (sellerObj.tmId || (sellerObj.type === 'telemarketing' ? sellerObj.id : '')))
+                    ? String(sellerObj.tmId || sellerObj.id).trim()
+                    : '';
+                var sellerKey = tmId ? normalizeText(tmId) : normalizeText(sellerName).replace(/\s+/g, ' ').trim();
+                var nowIso = new Date().toISOString();
+                var payload = {
+                    tipo: 'tienda_share_link',
+                    token: token,
+                    sellerKey: sellerKey,
+                    sellerName: sellerName,
+                    sellerPhone: sellerPhone,
+                    tmId: tmId,
+                    createdBy: (hostAuthContext.displayVendor && hostAuthContext.displayVendor.name) ? hostAuthContext.displayVendor.name : sellerName,
+                    createdAt: nowIso,
+                    durationHours: hrs,
+                    unlimited: false,
+                    firstOpenedAt: null,
+                    expiresAt: null,
+                    burned: false,
+                    burnedAt: null,
+                    burnedReason: null,
+                    openCount: 0,
+                    lastOpenedAt: null,
+                    extensionRequest: null,
+                    extendedHistory: [],
+                    clientLabel: ''
+                };
+                return fetch(SUPA_LOG_URL + '/rest/v1/daily_supervision_history', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPA_LOG_KEY,
+                        'Authorization': 'Bearer ' + SUPA_LOG_KEY,
+                        'Prefer': 'return=minimal'
+                    },
+                    body: JSON.stringify({
+                        date: '2099-12-17',
+                        vendor_name: 'TIENDA_SHARE_LINK',
+                        supervision_data: payload
+                    })
+                }).then(function (r) {
+                    if (!r.ok) throw new Error('Error registrando link temporal');
+                    try {
+                        if (window.parent && window.parent !== window) {
+                            window.parent.postMessage({ type: 'OLAM_CATALOG_LINK_CREATED', token: token }, window.location.origin);
+                        }
+                    } catch (e2) {}
+                    return token;
+                });
+            }
+
+            function verifyAndEnforcePublicLinkTimer(silentPoll) {
+                var isTopWindow = false;
+                try { isTopWindow = (window.self === window.top); } catch (e) { isTopWindow = true; }
+                if (!isTopWindow) return Promise.resolve();
+
+                var params = new URLSearchParams(window.location.search || '');
+                var ltParam = (params.get('lt') || '').trim();
+                var tmParam = (params.get('tm') || '').trim();
+                var vnParam = (params.get('vn') || '').trim();
+                var vParam = (params.get('v') || params.get('vendedor') || '').trim();
+                var activeSeller = getActiveSeller();
+                var sellerObj = activeSeller || (vnParam ? { name: vnParam, phone: (params.get('vp') || '').replace(/[^\d]/g, '') } : null);
+
+                temporalLinkState.token = ltParam;
+
+                if (ltParam) {
+                    if (!silentPoll && !temporalLinkState.locked) {
+                        showLinkGateScreen('checking', 'Verificando enlace privado...', 'Validando tiempo disponible del catálogo en Droguería El Olam.', sellerObj);
+                    }
+                    var linkUrl = SUPA_LOG_URL + '/rest/v1/daily_supervision_history?select=id,created_at,supervision_data&date=eq.2099-12-17&vendor_name=eq.TIENDA_SHARE_LINK&supervision_data->>token=eq.' + encodeURIComponent(ltParam) + '&order=id.desc&limit=1';
+                    return fetch(linkUrl, {
+                        method: 'GET',
+                        headers: { 'apikey': SUPA_LOG_KEY, 'Authorization': 'Bearer ' + SUPA_LOG_KEY },
+                        cache: 'no-store'
+                    }).then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.json();
+                    }).then(function (rows) {
+                        if (!Array.isArray(rows) || !rows.length || !rows[0] || !rows[0].supervision_data) {
+                            showLinkGateScreen(
+                                'locked',
+                                '🔒 Enlace Inválido o Revocado',
+                                'Este enlace de catálogo no se encuentra activo o ya fue revocado. Solicita un nuevo enlace a tu Ejecutivo de Droguería El Olam.',
+                                sellerObj
+                            );
+                            return;
+                        }
+                        var row = rows[0];
+                        var sd = row.supervision_data;
+                        temporalLinkState.cloudRowId = row.id;
+                        temporalLinkState.record = sd;
+                        if (sd.sellerName && (!sellerObj || !sellerObj.name)) {
+                            sellerObj = { name: sd.sellerName, phone: sd.sellerPhone || '' };
+                        }
+
+                        if (sd.burned) {
+                            try { localStorage.setItem('olam_burned_lt_' + ltParam, '1'); } catch (e) {}
+                            showLinkGateScreen(
+                                'locked',
+                                '🔥 Enlace Quemado / Expirado',
+                                'Este enlace fue cerrado/quemado y ya no permite visualizar los precios ni productos del catálogo. Si necesitas revisarlo más tiempo, solicita autorización a ' + ((sellerObj && sellerObj.name) ? sellerObj.name : 'tu asesor') + '.',
+                                sellerObj
+                            );
+                            return;
+                        }
+
+                        if (sd.unlimited || Number(sd.durationHours) <= 0) {
+                            try { localStorage.removeItem('olam_burned_lt_' + ltParam); } catch (e2) {}
+                            stopTemporalLinkIntervals();
+                            if ($('linkTimerBar')) $('linkTimerBar').classList.remove('show');
+                            showLinkGateScreen('open');
+                            return;
+                        }
+
+                        var nowMs = Date.now();
+                        var nowIso = new Date(nowMs).toISOString();
+
+                        if (!sd.firstOpenedAt || !sd.expiresAt) {
+                            // PRIMERA APERTURA POR EL CLIENTE: inicia reloj aquí
+                            var expIso = new Date(nowMs + Number(sd.durationHours) * 3600000).toISOString();
+                            var nextSd = Object.assign({}, sd, {
+                                firstOpenedAt: nowIso,
+                                expiresAt: expIso,
+                                lastOpenedAt: nowIso,
+                                openCount: (Number(sd.openCount) || 0) + 1
+                            });
+                            fetch(SUPA_LOG_URL + '/rest/v1/daily_supervision_history?id=eq.' + encodeURIComponent(row.id), {
+                                method: 'PATCH',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'apikey': SUPA_LOG_KEY,
+                                    'Authorization': 'Bearer ' + SUPA_LOG_KEY,
+                                    'Prefer': 'return=minimal'
+                                },
+                                body: JSON.stringify({ supervision_data: nextSd })
+                            }).catch(function () {});
+                            temporalLinkState.record = nextSd;
+                            try { localStorage.removeItem('olam_burned_lt_' + ltParam); } catch (e3) {}
+                            showLinkGateScreen('open');
+                            startLiveCountdownForLink(row.id, nextSd, sellerObj);
+                            return;
+                        }
+
+                        var expMs = Date.parse(sd.expiresAt);
+                        if (!Number.isFinite(expMs) || nowMs >= expMs) {
+                            markTemporalLinkBurnedInSupabase(row.id, sd, 'expired');
+                            showLinkGateScreen(
+                                'locked',
+                                '⏱️ Tiempo Agotado — Enlace Quemado',
+                                'Este enlace venció después de ' + (sd.durationHours || 1) + ' hora(s) y quedó quemado para proteger la información. Si necesitas más tiempo, pide autorización a ' + ((sellerObj && sellerObj.name) ? sellerObj.name : 'tu asesor') + '.',
+                                sellerObj
+                            );
+                            return;
+                        }
+
+                        // Enlace todavía activo dentro de tiempo
+                        try { localStorage.removeItem('olam_burned_lt_' + ltParam); } catch (e4) {}
+                        var lastOpenBump = Number(sessionStorage.getItem('olam_lt_open_bump_' + ltParam) || '0');
+                        if (!silentPoll && (!lastOpenBump || (nowMs - lastOpenBump) > 60000)) {
+                            sessionStorage.setItem('olam_lt_open_bump_' + ltParam, String(nowMs));
+                            var bumpedSd = Object.assign({}, sd, {
+                                lastOpenedAt: nowIso,
+                                openCount: (Number(sd.openCount) || 0) + 1
+                            });
+                            fetch(SUPA_LOG_URL + '/rest/v1/daily_supervision_history?id=eq.' + encodeURIComponent(row.id), {
+                                method: 'PATCH',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'apikey': SUPA_LOG_KEY,
+                                    'Authorization': 'Bearer ' + SUPA_LOG_KEY,
+                                    'Prefer': 'return=minimal'
+                                },
+                                body: JSON.stringify({ supervision_data: bumpedSd })
+                            }).catch(function () {});
+                        }
+                        showLinkGateScreen('open');
+                        startLiveCountdownForLink(row.id, sd, sellerObj);
+                    }).catch(function () {
+                        var wasBurnedLocally = false;
+                        try { wasBurnedLocally = localStorage.getItem('olam_burned_lt_' + ltParam) === '1'; } catch (e) {}
+                        if (wasBurnedLocally || !silentPoll) {
+                            showLinkGateScreen(
+                                'locked',
+                                wasBurnedLocally ? '🔒 Enlace Quemado' : '⚠️ No se pudo verificar el enlace',
+                                wasBurnedLocally
+                                    ? 'Este enlace temporal ya venció o fue quemado.'
+                                    : 'Necesitas conexión a internet para validar tu enlace temporal del catálogo.',
+                                sellerObj
+                            );
+                        }
+                    });
+                }
+
+                // Si NO viene &lt= en la URL, verificar si este vendedor/config exige temporizador para impedir evasión
+                if (hostAuthContext.cachedVisibilityConfig) {
+                    var reqH = resolveVendorTimerFromCloudCfg(
+                        hostAuthContext.cachedVisibilityConfig,
+                        (sellerObj && sellerObj.name) ? sellerObj.name : vnParam,
+                        tmParam
+                    );
+                    if (reqH > 0) {
+                        showLinkGateScreen(
+                            'locked',
+                            '🔒 Se Requiere Enlace Temporal Vigente',
+                            'Este vendedor utiliza enlaces con límite de tiempo (' + reqH + ' h) que caducan después de abrirse. Solicita un enlace vigente a ' + ((sellerObj && sellerObj.name) ? sellerObj.name : 'tu asesor') + '.',
+                            sellerObj
+                        );
+                        return Promise.resolve();
+                    }
+                }
+                showLinkGateScreen('open');
+                return Promise.resolve();
+            }
+
             function syncCloudVisibilityForPublicClient() {
                 // Cuando un cliente abre el enlace directamente en el navegador/WhatsApp, reforzar en vivo con las reglas más recientes de Supabase
                 var isTopWindow = false;
@@ -4937,8 +5468,12 @@
                         },
                         cache: 'no-store'
                     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
-                        if (!Array.isArray(rows) || !rows.length || !rows[0] || !rows[0].supervision_data) return;
+                        if (!Array.isArray(rows) || !rows.length || !rows[0] || !rows[0].supervision_data) {
+                            verifyAndEnforcePublicLinkTimer(false);
+                            return;
+                        }
                         var cfg = rows[0].supervision_data;
+                        hostAuthContext.cachedVisibilityConfig = cfg;
                         var activeSeller = getActiveSeller();
                         var params = new URLSearchParams(window.location.search || '');
                         var rawVendorName = (activeSeller && activeSeller.name) ? activeSeller.name : (params.get('vn') || '');
@@ -4949,6 +5484,8 @@
                         if (vendorKey === 'dany peres' || vendorKey === 'dany perez' || vendorKey === 'danny peres') {
                             vendorKey = 'danny perez';
                         }
+
+                        verifyAndEnforcePublicLinkTimer(false);
 
                         var globalRule = (cfg.global && typeof cfg.global === 'object') ? cfg.global : { excludedIds: [], hideZeroPrice: false, hideDisponibleCodes: false, hidePrices: false };
                         var perVendorMap = (cfg.perVendor && typeof cfg.perVendor === 'object') ? cfg.perVendor : {};
@@ -5009,8 +5546,12 @@
                         if ($('modCart') && $('modCart').classList.contains('open')) {
                             renderCartModal();
                         }
-                    }).catch(function () {});
-                } catch (e) {}
+                    }).catch(function () {
+                        verifyAndEnforcePublicLinkTimer(false);
+                    });
+                } catch (e) {
+                    verifyAndEnforcePublicLinkTimer(false);
+                }
             }
 
             function renderShareLabsList() {
@@ -5660,6 +6201,7 @@
                         device: dev.device,
                         deviceType: dev.deviceType,
                         referrer: refLabel,
+                        linkToken: (params.get('lt') || '').trim(),
                         path: window.location.pathname + (window.location.search || '')
                     };
 
@@ -5812,8 +6354,26 @@
                 syncSortOptionsForPriceVisibility();
                 loadShareSelectionPrefs();
                 syncLabOverridesFromCloud();
+                var initParams = new URLSearchParams(window.location.search || '');
+                var initLtParam = (initParams.get('lt') || '').trim();
+                var isTopWinBoot = false;
+                try { isTopWinBoot = (window.self === window.top); } catch (eBoot) { isTopWinBoot = true; }
+                if (isTopWinBoot && (initLtParam || (initParams.get('vn') || '').trim() || (initParams.get('v') || '').trim())) {
+                    showLinkGateScreen('checking', 'Verificando acceso al catálogo...', 'Un momento por favor.', getActiveSeller());
+                }
+                if ($('linkGateRetryBtn')) {
+                    $('linkGateRetryBtn').addEventListener('click', function () {
+                        syncCloudVisibilityForPublicClient();
+                    });
+                }
+                document.addEventListener('visibilitychange', function () {
+                    if (!document.hidden && isTopWinBoot && (initLtParam || temporalLinkState.token)) {
+                        verifyAndEnforcePublicLinkTimer(true);
+                    }
+                });
+
                 var initTmParam = '';
-                try { initTmParam = (new URLSearchParams(window.location.search || '').get('tm') || '').trim(); } catch (e) {}
+                try { initTmParam = (initParams.get('tm') || '').trim(); } catch (e) {}
                 var syncPublicPromise = syncCloudTelemarketingAndPhonesForPublicClient();
                 if (initTmParam) {
                     Promise.race([
@@ -5846,6 +6406,11 @@
                     if (!msg || msg.type !== 'OLAM_CATALOG_AUTH') return;
                     hostAuthContext.received = true;
                     hostAuthContext.allowAdmin = !!msg.allowAdmin;
+                    if (msg.allVisibilityConfig && typeof msg.allVisibilityConfig === 'object') {
+                        hostAuthContext.cachedVisibilityConfig = msg.allVisibilityConfig;
+                    }
+                    hostAuthContext.shareTimerMode = msg.shareTimerMode || 'unlimited';
+                    hostAuthContext.shareTimerHours = Number(msg.shareTimerHours) || 0;
                     if (msg.vendorName) {
                         hostAuthContext.displayVendor = {
                             id: msg.tmId ? String(msg.tmId) : 'vendor_profile',
@@ -6297,7 +6862,62 @@
                 }
 
                 $('btnCopyShareLink').addEventListener('click', function () {
-                    copyTextToClipboard($('shareLinkInput').value, 'Enlace del catálogo copiado al portapapeles.');
+                    var currentUrl = $('shareLinkInput').value || getCatalogShareUrl();
+                    var selId = ($('shareSellerSelect') && $('shareSellerSelect').value) ? $('shareSellerSelect').value : '';
+                    var targetSeller = (hostAuthContext.lockedVendor && hostAuthContext.lockedVendor.phone)
+                        ? hostAuthContext.lockedVendor
+                        : (selId ? findSellerById(selId) : hostAuthContext.displayVendor);
+                    var activeHrs = hostAuthContext.cachedVisibilityConfig && targetSeller
+                        ? resolveVendorTimerFromCloudCfg(hostAuthContext.cachedVisibilityConfig, targetSeller.name, targetSeller.tmId || '')
+                        : (Number(hostAuthContext.shareTimerHours) || 0);
+                    if (activeHrs > 0 && currentUrl.indexOf('lt=') === -1) {
+                        registerTemporalLinkInCloud(targetSeller, activeHrs)
+                            .then(function (tk) {
+                                var sep2 = currentUrl.indexOf('?') >= 0 ? '&' : '?';
+                                var timedUrl = currentUrl + sep2 + 'lt=' + encodeURIComponent(tk);
+                                $('shareLinkInput').value = timedUrl;
+                                copyTextToClipboard(timedUrl, 'Enlace temporal (' + activeHrs + 'h) copiado al portapapeles.');
+                            })
+                            .catch(function () {
+                                copyTextToClipboard(currentUrl, 'Enlace del catálogo copiado al portapapeles.');
+                            });
+                        return;
+                    }
+                    copyTextToClipboard(currentUrl, 'Enlace del catálogo copiado al portapapeles.');
+                });
+
+                $('btnShareWa').addEventListener('click', function (ev) {
+                    var currentUrl = $('shareLinkInput').value || getCatalogShareUrl();
+                    var selId = ($('shareSellerSelect') && $('shareSellerSelect').value) ? $('shareSellerSelect').value : '';
+                    var targetSeller = (hostAuthContext.lockedVendor && hostAuthContext.lockedVendor.phone)
+                        ? hostAuthContext.lockedVendor
+                        : (selId ? findSellerById(selId) : hostAuthContext.displayVendor);
+                    var activeHrs = hostAuthContext.cachedVisibilityConfig && targetSeller
+                        ? resolveVendorTimerFromCloudCfg(hostAuthContext.cachedVisibilityConfig, targetSeller.name, targetSeller.tmId || '')
+                        : (Number(hostAuthContext.shareTimerHours) || 0);
+                    if (activeHrs > 0 && currentUrl.indexOf('lt=') === -1) {
+                        ev.preventDefault();
+                        var preWin = window.open('', '_blank');
+                        registerTemporalLinkInCloud(targetSeller, activeHrs)
+                            .then(function (tk) {
+                                var sep2 = currentUrl.indexOf('?') >= 0 ? '&' : '?';
+                                var timedUrl = currentUrl + sep2 + 'lt=' + encodeURIComponent(tk);
+                                $('shareLinkInput').value = timedUrl;
+                                var roleLbl = (targetSeller && (targetSeller.tmId || targetSeller.type === 'telemarketing')) ? 'Ejecutiva de Telemarketing' : 'Ejecutivo de ventas';
+                                var waMsg = targetSeller && targetSeller.name
+                                    ? ('Hola, te comparto nuestro catálogo virtual de ' + (data.ngc || 'la tienda') + ' (' + roleLbl + ': ' + targetSeller.name + ') (válido por ' + activeHrs + 'h al abrir): ' + timedUrl)
+                                    : ('Consulta nuestro catálogo virtual de ' + (data.ngc || 'la tienda') + ' (válido por ' + activeHrs + 'h al abrir): ' + timedUrl);
+                                var waHref = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(waMsg);
+                                if (preWin) {
+                                    try { preWin.opener = null; preWin.location.href = waHref; } catch (_) { window.open(waHref, '_blank', 'noopener,noreferrer'); }
+                                } else {
+                                    window.open(waHref, '_blank', 'noopener,noreferrer');
+                                }
+                            })
+                            .catch(function () {
+                                if (preWin) try { preWin.close(); } catch (_) {}
+                            });
+                    }
                 });
 
                 $('btnNativeShare').addEventListener('click', function () {

@@ -125,11 +125,13 @@ export default function SolicitudViaticosForm({ currentUser }) {
           });
         }
 
-        // B. Cargar plantillas por vendedor de Supabase (daily_supervision_history)
+        // B. Cargar plantillas por vendedor de Supabase (daily_supervision_history filtrado estrictamente a MASTER_CONFIG)
         const { data: cloudConfig } = await supabase
           .from('daily_supervision_history')
           .select('*')
           .eq('date', VENDOR_TEMPLATES_CLOUD_DATE)
+          .eq('vendor_name', 'MASTER_CONFIG')
+          .order('id', { ascending: false })
           .limit(1);
 
         let cloudMap = {};
@@ -399,12 +401,14 @@ export default function SolicitudViaticosForm({ currentUser }) {
       localStorage.setItem(VENDOR_TEMPLATES_STORAGE_KEY, JSON.stringify(updated));
     } catch (_) {}
 
-    // Persistir en Supabase (daily_supervision_history)
+    // Persistir en Supabase (daily_supervision_history estrictamente en fila MASTER_CONFIG)
     try {
       const { data: existing } = await supabase
         .from('daily_supervision_history')
         .select('id')
         .eq('date', VENDOR_TEMPLATES_CLOUD_DATE)
+        .eq('vendor_name', 'MASTER_CONFIG')
+        .order('id', { ascending: false })
         .limit(1);
 
       const payload = {

@@ -12,13 +12,19 @@ import {
   Calendar,
   UserCheck,
   ShieldCheck,
-  Layers
+  Layers,
+  AlertTriangle,
+  CloudOff,
+  UploadCloud
 } from 'lucide-react';
 import { isSuperUser, matchesVendorUser } from '../lib/formsPermissions';
 import {
-  fetchPlantillaBoletasHistory,
+  fetchPlantillaBoletasHistoryDetailed,
+  savePlantillaBoletasRecord,
   deletePlantillaBoletasRecord,
   getLocalBoletasHistory,
+  scanLocalUnsavedBoletasDrafts,
+  deleteBoletaDraftFromIDB,
   OFFICIAL_VENDORS_LIST,
   printBoletasWithExactBaking,
   downloadBoletasHtmlWithExactBaking,
@@ -60,6 +66,10 @@ export default function PlantillaBoletasHistory({ onClose, onEdit, currentUser }
   const isSuper = isSuperUser(currentUser);
   const [loading, setLoading] = useState(true);
   const [historyData, setHistoryData] = useState(() => getLocalBoletasHistory());
+  const [cloudError, setCloudError] = useState(null);
+  const [unsavedDrafts, setUnsavedDrafts] = useState([]);
+  const [syncingId, setSyncingId] = useState(null);
+  const [syncFeedback, setSyncFeedback] = useState('');
   const [vendedorFilter, setVendedorFilter] = useState('');
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
@@ -72,14 +82,90 @@ export default function PlantillaBoletasHistory({ onClose, onEdit, currentUser }
   const loadHistory = async () => {
     setLoading(true);
     try {
-      const records = await fetchPlantillaBoletasHistory();
-      setHistoryData(records || []);
+      const { records, cloudError: errMsg } = await fetchPlantillaBoletasHistoryDetailed();
+      const safeRecords = Array.isArray(records) ? records : [];
+      setHistoryData(safeRecords);
+      setCloudError(errMsg || null);
+
+      const detectedDrafts = await scanLocalUnsavedBoletasDrafts(safeRecords);
+      const permittedDrafts = isSuper || !currentUser?.name
+        ? detectedDrafts
+        : detectedDrafts.filter((d) => matchesVendorUser(d.vendedor, currentUser.name) || d.vendedor === 'General');
+      setUnsavedDrafts(permittedDrafts);
     } catch (err) {
       console.error('Error cargando historial de boletas:', err);
+      setCloudError(err?.message || 'Error consultando el historial de boletas en la nube.');
     } finally {
       setLoading(false);
     }
   };
+
+  const handleUploadLocalRecordToCloud = async (record) => {
+    if (!record) return;
+    setSyncingId(String(record.id));
+    setSyncFeedback('');
+    try {
+      const saved = await savePlantillaBoletasRecord({
+        id: record.cloudRowId || record.id,
+        vendedor: record.vendedor || 'General',
+        ruta: record.ruta || '',
+        referencia: record.referencia || '',
+        fecha: record.fecha,
+        pages: record.pages,
+        images: record.images
+      });
+      if (saved?.cloudSynced) {
+        setSyncFeedback(`✓ Plantilla de ${record.vendedor} sincronizada en la nube.`);
+        await loadHistory();
+      } else {
+        setCloudError(saved?.cloudError || 'No se pudo subir el registro a la nube.');
+      }
+    } finally {
+      setSyncingId(null);
+    }
+  };
+
+  const handleRecoverDraftToCloud = async (draft) => {
+    if (!draft) return;
+    setSyncingId(String(draft.draftKey));
+    setSyncFeedback('');
+    try {
+      const vendorName =
+        draft.vendedor && draft.vendedor !== 'General'
+          ? draft.vendedor
+          : (currentUser?.name || 'General');
+      const saved = await savePlantillaBoletasRecord({
+        vendedor: vendorName,
+        ruta: '',
+        referencia: 'Recuperada automáticamente de borrador local',
+        fecha: new Date().toISOString().split('T')[0],
+        pages: draft.pages,
+        images: draft.images
+      });
+      if (saved?.cloudSynced) {
+        try {
+          localStorage.removeItem(draft.draftKey);
+        } catch (_) {}
+        await deleteBoletaDraftFromIDB(draft.draftKey);
+        setSyncFeedback(`✓ Borrador de ${vendorName} (${draft.totalBoletas} boletas) recuperado y guardado en la nube.`);
+      } else {
+        setSyncFeedback(`💾 Borrador de ${vendorName} agregado al historial local (pendiente de subir a nube).`);
+      }
+      await loadHistory();
+    } finally {
+      setSyncingId(null);
+    }
+  };
+
+  const availableVendorsForFilter = useMemo(() => {
+    const set = new Set(OFFICIAL_VENDORS_LIST);
+    historyData.forEach((rec) => {
+      if (rec?.vendedor && rec.vendedor !== 'MASTER_CONFIG') {
+        set.add(rec.vendedor);
+      }
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [historyData]);
 
   const filteredData = useMemo(() => {
     let list = [...historyData];
@@ -88,6 +174,7 @@ export default function PlantillaBoletasHistory({ onClose, onEdit, currentUser }
       list = list.filter((rec) => matchesVendorUser(rec.vendedor, currentUser.name));
     } else if (vendedorFilter) {
       list = list.filter((rec) =>
+        matchesVendorUser(rec.vendedor, vendedorFilter) ||
         (rec.vendedor || '').toLowerCase().includes(vendedorFilter.toLowerCase()) ||
         (rec.ruta || '').toLowerCase().includes(vendedorFilter.toLowerCase()) ||
         (rec.referencia || '').toLowerCase().includes(vendedorFilter.toLowerCase())
@@ -234,7 +321,7 @@ export default function PlantillaBoletasHistory({ onClose, onEdit, currentUser }
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-800 bg-white focus:border-blue-600 outline-none"
                   >
                     <option value="">Todos los vendedores ({historyData.length})</option>
-                    {OFFICIAL_VENDORS_LIST.map((v) => (
+                    {availableVendorsForFilter.map((v) => (
                       <option key={v} value={v}>
                         {v}
                       </option>
@@ -292,7 +379,87 @@ export default function PlantillaBoletasHistory({ onClose, onEdit, currentUser }
         </div>
 
         {/* Contenido Principal del Historial */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100/70">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-100/70 space-y-4">
+          {cloudError && (
+            <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-4 py-3 text-xs font-bold flex items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Aviso de sincronización con la nube: {cloudError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={loadHistory}
+                className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black shrink-0 cursor-pointer"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+
+          {syncFeedback && (
+            <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl px-4 py-2.5 text-xs font-bold shadow-xs">
+              {syncFeedback}
+            </div>
+          )}
+
+          {unsavedDrafts.length > 0 && (
+            <div className="bg-blue-50 border-2 border-blue-300 rounded-2xl p-4 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-xs sm:text-sm font-black text-blue-950 flex items-center gap-2">
+                  <UploadCloud className="w-4 h-4 text-blue-700 shrink-0" />
+                  <span>
+                    Borradores recuperados en este dispositivo ({unsavedDrafts.length} sin subir al historial)
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {unsavedDrafts.map((draft) => (
+                  <div
+                    key={draft.draftKey}
+                    className="bg-white border border-blue-200 rounded-xl p-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-slate-900 truncate">{draft.vendedor}</div>
+                      <div className="text-[11px] text-slate-600">
+                        {draft.totalBoletas} boleta(s) • {draft.totalPaginas} hoja(s)
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onEdit) {
+                            onEdit({
+                              id: null,
+                              vendedor: draft.vendedor === 'General' ? (currentUser?.name || '') : draft.vendedor,
+                              ruta: '',
+                              referencia: '',
+                              fecha: new Date().toISOString().split('T')[0],
+                              pages: draft.pages,
+                              images: draft.images
+                            });
+                          }
+                          onClose();
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold cursor-pointer"
+                      >
+                        Abrir
+                      </button>
+                      <button
+                        type="button"
+                        disabled={syncingId === String(draft.draftKey)}
+                        onClick={() => handleRecoverDraftToCloud(draft)}
+                        className="px-2.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black cursor-pointer disabled:opacity-50"
+                      >
+                        {syncingId === String(draft.draftKey) ? 'Subiendo...' : '☁️ Recuperar a Historial'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {loading && filteredData.length === 0 ? (
             <div className="text-center py-12">
               <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
@@ -329,6 +496,16 @@ export default function PlantillaBoletasHistory({ onClose, onEdit, currentUser }
                           <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
                             {record.totalBoletas} boleta{record.totalBoletas === 1 ? '' : 's'} • {record.totalPaginas} pág{record.totalPaginas === 1 ? '' : 's'}.
                           </span>
+                          {!record.cloudSynced ? (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black inline-flex items-center gap-1">
+                              <CloudOff className="w-3 h-3" />
+                              Solo local
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold">
+                              ☁️ Nube
+                            </span>
+                          )}
                         </div>
                         {(record.ruta || record.referencia) && (
                           <p className="text-xs font-bold text-slate-700 mt-1.5">
@@ -378,6 +555,18 @@ export default function PlantillaBoletasHistory({ onClose, onEdit, currentUser }
 
                     {/* Botones de Acción Rápida (Imprimir directo, Vista previa, Cargar, Descargar, Eliminar) */}
                     <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                      {!record.cloudSynced && (
+                        <button
+                          type="button"
+                          disabled={syncingId === String(record.id)}
+                          onClick={() => handleUploadLocalRecordToCloud(record)}
+                          className="flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black transition-all cursor-pointer disabled:opacity-50"
+                          title="Subir este registro local a Supabase para que esté disponible en todos los dispositivos"
+                        >
+                          <UploadCloud className="w-4 h-4" />
+                          <span>{syncingId === String(record.id) ? 'Subiendo...' : 'Subir a Nube'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handlePrintRecord(record)}

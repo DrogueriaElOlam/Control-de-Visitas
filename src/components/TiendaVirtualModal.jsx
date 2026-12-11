@@ -29,7 +29,11 @@ import {
   EyeOff,
   DollarSign,
   Headset,
-  Pencil
+  Pencil,
+  Clock,
+  Flame,
+  Hourglass,
+  Send
 } from 'lucide-react';
 import { DEFAULT_VENDORS, normalizeVendorName } from '../lib/db';
 import {
@@ -49,7 +53,14 @@ import {
   resolveVisibilityForVendor,
   getStoredTelemarketingTeam,
   syncTelemarketingTeamFromCloud,
-  saveTelemarketingTeamToCloud
+  saveTelemarketingTeamToCloud,
+  createShareLinkRecord,
+  fetchShareLinksFromCloud,
+  extendShareLinkInCloud,
+  burnShareLinkInCloud,
+  requestShareLinkExtensionInCloud,
+  deleteBurnedShareLinksInCloud,
+  computeShareLinkStatus
 } from '../lib/tiendaVendors';
 import {
   fetchTiendaViewLogs,
@@ -107,9 +118,23 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [priceAutoSaveFeedback, setPriceAutoSaveFeedback] = useState('');
   const [showShareFilterModal, setShowShareFilterModal] = useState(false);
-  const [visibilityModalTab, setVisibilityModalTab] = useState('prices'); // 'prices' | 'labs'
+  const [visibilityModalTab, setVisibilityModalTab] = useState('prices'); // 'prices' | 'labs' | 'timer'
   const [visibilityEditTarget, setVisibilityEditTarget] = useState('__global__'); // '__global__' | nombre del vendedor | tm:<id>
   const [labFilterSearch, setLabFilterSearch] = useState('');
+
+  // Control de Enlaces Temporales (Temporizador por vendedor, quemado y solicitudes de extensión)
+  const [shareLinks, setShareLinks] = useState([]);
+  const [loadingShareLinks, setLoadingShareLinks] = useState(false);
+  const [linkActionBusyId, setLinkActionBusyId] = useState(null);
+  const [linkFilterMode, setLinkFilterMode] = useState('all'); // 'all' | 'requests' | 'active' | 'burned'
+  const [customHoursByVendor, setCustomHoursByVendor] = useState({});
+  const [customExtendHoursByLink, setCustomExtendHoursByLink] = useState({});
+  const [showVendorLinksModal, setShowVendorLinksModal] = useState(false);
+  const [vendorRequestHours, setVendorRequestHours] = useState({});
+  const [vendorRequestNote, setVendorRequestNote] = useState({});
+  const [lastTimedShareUrl, setLastTimedShareUrl] = useState('');
+  const [mintingShareLink, setMintingShareLink] = useState(false);
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
 
   // Directorio independiente de Equipo de Telemarketing (almacenado en nube con ID fijo reutilizable)
   const [telemarketingTeam, setTelemarketingTeam] = useState(() => getStoredTelemarketingTeam());
@@ -164,6 +189,25 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
       setLoadingOrders(false);
     }
   };
+
+  const loadShareLinks = async () => {
+    setLoadingShareLinks(true);
+    try {
+      const list = await fetchShareLinksFromCloud({ limit: 300 });
+      setShareLinks(list);
+    } catch (_) {
+    } finally {
+      setLoadingShareLinks(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!(showShareFilterModal && visibilityModalTab === 'timer') && !showVendorLinksModal) return;
+    setNowTickMs(Date.now());
+    const id = setInterval(() => setNowTickMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [isOpen, showShareFilterModal, visibilityModalTab, showVendorLinksModal]);
 
   const analytics = useMemo(() => computeTiendaAnalytics(viewLogs), [viewLogs]);
   const ordersStats = useMemo(() => computeTiendaOrdersStats(ordersList), [ordersList]);
@@ -235,6 +279,8 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
       loadViewLogs();
       loadOrdersHistory();
     }
+    loadShareLinks();
+    setLastTimedShareUrl('');
 
     syncVisibilityConfigFromCloud().then((cloudVis) => {
       if (cloudVis) {
@@ -274,6 +320,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     }
     setStatusMsg('');
     setErrorMsg('');
+    setLastTimedShareUrl('');
   }, [activeProfileName, isOpen, availableVendors, telemarketingTeam]);
 
   // Visibilidad efectiva para el perfil activo (vendedor actual o seleccionado por Admin / Telemarketing)
@@ -310,6 +357,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         sellersList: sellersPayload,
         allVendorsList: allVendorsPayload,
         watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
+        allVisibilityConfig: visibilityConfig,
+        shareTimerMode: activeEffectiveVisibility.timerMode || 'unlimited',
+        shareTimerHours: Number(activeEffectiveVisibility.timerHours) || 0,
         // Para vendedores regulares: impone las reglas de visibilidad en su propia tienda y en los enlaces que compartan
         enforcedVisibility: !canAdmin
           ? {
@@ -317,7 +367,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               hideZeroPrice: activeEffectiveVisibility.hideZeroPrice,
               hideDisponibleCodes: activeEffectiveVisibility.hideDisponibleCodes,
               hidePrices: activeEffectiveVisibility.hidePrices,
-              watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false
+              watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
+              timerMode: activeEffectiveVisibility.timerMode || 'unlimited',
+              timerHours: Number(activeEffectiveVisibility.timerHours) || 0
             }
           : null,
         // Para Admin/Supervisor: sincroniza la preferencia del enlace que genere desde dentro de la tienda
@@ -327,7 +379,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               hideZeroPrice: activeEffectiveVisibility.hideZeroPrice,
               hideDisponibleCodes: activeEffectiveVisibility.hideDisponibleCodes,
               hidePrices: activeEffectiveVisibility.hidePrices,
-              watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false
+              watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
+              timerMode: activeEffectiveVisibility.timerMode || 'unlimited',
+              timerHours: Number(activeEffectiveVisibility.timerHours) || 0
             }
           : null
       },
@@ -412,6 +466,11 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         if (canAdmin) {
           setTimeout(() => loadOrdersHistory(), 600);
         }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_LINK_CREATED') {
+        setTimeout(() => loadShareLinks(), 500);
         return;
       }
 
@@ -636,6 +695,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         perVendor: {
           ...(prev.perVendor || {}),
           [key]: {
+            ...existing,
             useCustom: Boolean(existing.useCustom),
             excludedIds: Array.isArray(existing.excludedIds) ? existing.excludedIds : (prev.global?.excludedIds || []),
             hideZeroPrice: existing.hideZeroPrice != null ? Boolean(existing.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
@@ -646,6 +706,220 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
       };
     }, label);
   };
+
+  // --- CONTROLES DE TEMPORIZADOR DE ENLACES POR VENDEDOR (AUTO-GUARDADO INMEDIATO EN SUPABASE) ---
+  const handleSetGlobalTimer = (mode, hours = 0) => {
+    const cleanHrs = mode === 'hours' ? Math.max(0.25, Math.min(720, Number(hours) || 2)) : 0;
+    const label = mode === 'hours'
+      ? `Regla General de enlaces actualizada en la nube: ${cleanHrs} hora(s) (inicia al abrir el cliente).`
+      : 'Regla General de enlaces actualizada en la nube: Ilimitado.';
+    return persistPriceConfigChange((prev) => ({
+      ...prev,
+      global: {
+        ...(prev.global || {}),
+        timerMode: mode === 'hours' ? 'hours' : 'unlimited',
+        timerHours: cleanHrs
+      }
+    }), label);
+  };
+
+  const handleSetAllVendorsTimer = (mode, hours = 0, includeTelemarketing = false) => {
+    const cleanHrs = mode === 'hours' ? Math.max(0.25, Math.min(720, Number(hours) || 2)) : 0;
+    const nextTimerMode = mode === 'hours' ? 'hours' : 'unlimited';
+    const label = nextTimerMode === 'hours'
+      ? `Temporizador de ${cleanHrs} hora(s) aplicado a todos los vendedores en Supabase.`
+      : 'Enlaces configurados como Ilimitados para TODOS en Supabase.';
+    return persistPriceConfigChange((prev) => {
+      const nextPerVendor = { ...(prev.perVendor || {}) };
+      availableVendors.forEach((v) => {
+        const k = getCanonicalPhoneKey(v.name);
+        if (!k) return;
+        const ex = nextPerVendor[k] || {};
+        nextPerVendor[k] = {
+          ...ex,
+          useCustom: Boolean(ex.useCustom),
+          excludedIds: Array.isArray(ex.excludedIds) ? ex.excludedIds : (prev.global?.excludedIds || []),
+          hideZeroPrice: ex.hideZeroPrice != null ? Boolean(ex.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
+          hideDisponibleCodes: ex.hideDisponibleCodes != null ? Boolean(ex.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
+          priceMode: ex.priceMode || 'inherit',
+          timerMode: nextTimerMode,
+          timerHours: cleanHrs
+        };
+      });
+      if (includeTelemarketing || nextTimerMode === 'unlimited') {
+        telemarketingTeam.forEach((tm) => {
+          const ex = nextPerVendor[tm.id] || nextPerVendor[`tm:${tm.id}`] || {};
+          nextPerVendor[tm.id] = {
+            ...ex,
+            useCustom: Boolean(ex.useCustom),
+            excludedIds: Array.isArray(ex.excludedIds) ? ex.excludedIds : (prev.global?.excludedIds || []),
+            hideZeroPrice: ex.hideZeroPrice != null ? Boolean(ex.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
+            hideDisponibleCodes: ex.hideDisponibleCodes != null ? Boolean(ex.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
+            priceMode: ex.priceMode || 'inherit',
+            timerMode: nextTimerMode,
+            timerHours: cleanHrs
+          };
+        });
+      }
+      return {
+        ...prev,
+        global: nextTimerMode === 'unlimited'
+          ? { ...(prev.global || {}), timerMode: 'unlimited', timerHours: 0 }
+          : (prev.global || {}),
+        perVendor: nextPerVendor
+      };
+    }, label);
+  };
+
+  const handleSetSingleVendorTimer = (targetKeyRaw, displayName, mode, hours = 0) => {
+    const cleanKey = String(targetKeyRaw || '').startsWith('tm:')
+      ? String(targetKeyRaw).slice(3).trim().toLowerCase()
+      : getCanonicalPhoneKey(targetKeyRaw || '');
+    if (!cleanKey) return;
+    const cleanHrs = mode === 'hours' ? Math.max(0.25, Math.min(720, Number(hours) || 2)) : 0;
+    const nextTimerMode = mode === 'hours' ? 'hours' : (mode === 'inherit' ? 'inherit' : 'unlimited');
+    const desc = nextTimerMode === 'hours'
+      ? `${cleanHrs} hora(s)`
+      : (nextTimerMode === 'inherit' ? 'Regla General' : 'Ilimitado');
+    const label = `Temporizador de ${displayName} guardado en Supabase: ${desc}.`;
+    return persistPriceConfigChange((prev) => {
+      const existing = prev.perVendor?.[cleanKey] || {};
+      return {
+        ...prev,
+        perVendor: {
+          ...(prev.perVendor || {}),
+          [cleanKey]: {
+            ...existing,
+            useCustom: Boolean(existing.useCustom),
+            excludedIds: Array.isArray(existing.excludedIds) ? existing.excludedIds : (prev.global?.excludedIds || []),
+            hideZeroPrice: existing.hideZeroPrice != null ? Boolean(existing.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
+            hideDisponibleCodes: existing.hideDisponibleCodes != null ? Boolean(existing.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
+            priceMode: existing.priceMode || 'inherit',
+            timerMode: nextTimerMode,
+            timerHours: cleanHrs
+          }
+        }
+      };
+    }, label);
+  };
+
+  const handleExtendLink = async (link, { addHours = 0, makeUnlimited = false } = {}) => {
+    if (!canAdmin || !link?.cloudRowId) return;
+    setLinkActionBusyId(String(link.cloudRowId));
+    setErrorMsg('');
+    try {
+      const updated = await extendShareLinkInCloud(link.cloudRowId, {
+        addHours,
+        makeUnlimited,
+        grantedBy: myCanonicalName || 'Admin / Supervisor'
+      });
+      setShareLinks((prev) => prev.map((l) => (l.cloudRowId === link.cloudRowId ? updated : l)));
+      const msg = makeUnlimited
+        ? `∞ Enlace ${link.token} de ${link.sellerName} configurado como ILIMITADO.`
+        : `⏱️ Autorizadas +${addHours} hora(s) extra al enlace ${link.token} de ${link.sellerName}.`;
+      setPriceAutoSaveFeedback(msg);
+      setStatusMsg(msg);
+    } catch (err) {
+      setPriceAutoSaveFeedback(`Error: ${err.message || 'No se pudo extender el enlace.'}`);
+    } finally {
+      setLinkActionBusyId(null);
+    }
+  };
+
+  const handleBurnLink = async (link) => {
+    if (!canAdmin || !link?.cloudRowId) return;
+    setLinkActionBusyId(String(link.cloudRowId));
+    setErrorMsg('');
+    try {
+      const updated = await burnShareLinkInCloud(link.cloudRowId, 'manual_admin');
+      setShareLinks((prev) => prev.map((l) => (l.cloudRowId === link.cloudRowId ? updated : l)));
+      const msg = `🔥 Enlace ${link.token} de ${link.sellerName} QUEMADO al instante. Ya no puede abrirse.`;
+      setPriceAutoSaveFeedback(msg);
+      setStatusMsg(msg);
+    } catch (err) {
+      setPriceAutoSaveFeedback(`Error: ${err.message || 'No se pudo quemar el enlace.'}`);
+    } finally {
+      setLinkActionBusyId(null);
+    }
+  };
+
+  const handleClearBurnedLinks = async () => {
+    if (!canAdmin) return;
+    const burnedIds = shareLinks
+      .filter((l) => {
+        const st = computeShareLinkStatus(l, nowTickMs).status;
+        return st === 'burned' || st === 'expired';
+      })
+      .map((l) => l.cloudRowId)
+      .filter(Boolean);
+    if (burnedIds.length === 0) return;
+    if (!window.confirm(`¿Depurar del registro ${burnedIds.length} enlace(s) ya quemados/expirados?`)) return;
+    setLoadingShareLinks(true);
+    try {
+      await deleteBurnedShareLinksInCloud(burnedIds);
+      await loadShareLinks();
+      setPriceAutoSaveFeedback(`✓ ${burnedIds.length} enlace(s) quemados limpiados del historial.`);
+    } catch (err) {
+      setPriceAutoSaveFeedback(`Error: ${err.message}`);
+    } finally {
+      setLoadingShareLinks(false);
+    }
+  };
+
+  const handleVendorRequestMoreTime = async (link, hrsRequested, note = '') => {
+    if (!link?.cloudRowId) return;
+    setLinkActionBusyId(String(link.cloudRowId));
+    setErrorMsg('');
+    try {
+      const updated = await requestShareLinkExtensionInCloud(link.cloudRowId, {
+        requestedBy: myCanonicalName || link.sellerName,
+        requestedHours: hrsRequested,
+        note
+      });
+      setShareLinks((prev) => prev.map((l) => (l.cloudRowId === link.cloudRowId ? updated : l)));
+      setStatusMsg(`📩 Solicitud enviada al Administrador/Supervisor para autorizar +${hrsRequested} hora(s) al enlace ${link.token}.`);
+    } catch (err) {
+      setErrorMsg(err.message || 'No se pudo enviar la solicitud.');
+    } finally {
+      setLinkActionBusyId(null);
+    }
+  };
+
+  const timerSummaryStats = useMemo(() => {
+    let timedVendorsCount = 0;
+    availableVendors.forEach((v) => {
+      const r = resolveVisibilityForVendor(visibilityConfig, v.name);
+      if (r.timerHours > 0) timedVendorsCount++;
+    });
+    telemarketingTeam.forEach((tm) => {
+      const r = resolveVisibilityForVendor(visibilityConfig, { id: tm.id, name: tm.name, type: 'telemarketing' });
+      if (r.timerHours > 0) timedVendorsCount++;
+    });
+    let pendingRequestsCount = 0;
+    let activeCount = 0;
+    let burnedCount = 0;
+    shareLinks.forEach((l) => {
+      if (l.extensionRequest?.status === 'pending') pendingRequestsCount++;
+      const st = computeShareLinkStatus(l, nowTickMs).status;
+      if (st === 'burned' || st === 'expired') burnedCount++;
+      else if (st === 'active' || st === 'pending') activeCount++;
+    });
+    return {
+      timedVendorsCount,
+      pendingRequestsCount,
+      activeCount,
+      burnedCount,
+      globalHours: Number(visibilityConfig.global?.timerHours) || 0
+    };
+  }, [availableVendors, telemarketingTeam, visibilityConfig, shareLinks, nowTickMs]);
+
+  const myVendorShareLinks = useMemo(() => {
+    const myKey = getCanonicalPhoneKey(myCanonicalName || '');
+    return shareLinks.filter((l) => {
+      if (!myKey) return false;
+      return getCanonicalPhoneKey(l.sellerName || '') === myKey || l.sellerKey === myKey;
+    });
+  }, [shareLinks, myCanonicalName]);
 
   const pricesSummaryStats = useMemo(() => {
     const total = availableVendors.length + telemarketingTeam.length;
@@ -981,6 +1255,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         perVendor: {
           ...(prev.perVendor || {}),
           [member.id]: {
+            ...existing,
             useCustom: Boolean(existing.useCustom),
             excludedIds: Array.isArray(existing.excludedIds)
               ? existing.excludedIds
@@ -998,6 +1273,49 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     }, label);
   };
 
+  const prepareFinalShareUrlForCurrentProfile = async () => {
+    const hrs = Number(activeEffectiveVisibility?.timerHours) || 0;
+    if (hrs <= 0) {
+      setLastTimedShareUrl('');
+      return { url: shareUrl, timedHours: 0, token: '' };
+    }
+    setMintingShareLink(true);
+    try {
+      const created = await createShareLinkRecord({
+        sellerName: activeProfileDisplayName || 'Catálogo General',
+        sellerPhone: activeTelemarketingMember ? (savedPhone || activeTelemarketingMember.phone) : savedPhone,
+        tmId: activeTelemarketingMember?.id || '',
+        createdBy: myCanonicalName || activeProfileDisplayName || 'Usuario',
+        durationHours: hrs,
+        unlimited: false
+      });
+      if (created) {
+        setShareLinks((prev) => [created, ...prev]);
+      }
+      const timedUrl = activeTelemarketingMember
+        ? buildPublicCatalogUrl({
+            tmId: activeTelemarketingMember.id,
+            vendorName: activeTelemarketingMember.name,
+            vendorPhone: savedPhone || activeTelemarketingMember.phone,
+            linkToken: created?.token || ''
+          })
+        : buildPublicCatalogUrl({
+            vendorName: activeProfileDisplayName,
+            vendorPhone: savedPhone,
+            allLabIds,
+            excludedLabIds: activeEffectiveVisibility.excludedIds || [],
+            hideZeroPrice: Boolean(activeEffectiveVisibility.hideZeroPrice),
+            hideDisponibleCodes: Boolean(activeEffectiveVisibility.hideDisponibleCodes),
+            hidePrices: Boolean(activeEffectiveVisibility.hidePrices),
+            linkToken: created?.token || ''
+          });
+      setLastTimedShareUrl(timedUrl);
+      return { url: timedUrl, timedHours: hrs, token: created?.token || '' };
+    } finally {
+      setMintingShareLink(false);
+    }
+  };
+
   const handleCopyShareLink = async () => {
     if (catalogLabs.length > 0 && activeIncludedCount === 0) {
       setErrorMsg('Todos los laboratorios están ocultos para este perfil. Habilita al menos 1 en "Controlar qué ven".');
@@ -1009,27 +1327,36 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         : 'Tu número de WhatsApp aún no ha sido asignado por Administración/Supervisión.');
       return;
     }
+    setErrorMsg('');
     try {
-      await navigator.clipboard.writeText(shareUrl);
-    } catch (_) {
-      const ta = document.createElement('textarea');
-      ta.value = shareUrl;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch (__) {}
-      document.body.removeChild(ta);
+      const { url, timedHours } = await prepareFinalShareUrlForCurrentProfile();
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (__) {}
+        document.body.removeChild(ta);
+      }
+      setCopied(true);
+      setStatusMsg(
+        timedHours > 0
+          ? `⏱️ ¡Enlace temporal de ${timedHours} hora(s) copiado! Inicia al abrir el cliente y después se quema.`
+          : '¡Enlace público de cliente copiado! (Sin botón de Administrador)'
+      );
+      setTimeout(() => {
+        setCopied(false);
+      }, 3000);
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo generar el enlace temporal en Supabase.');
     }
-    setCopied(true);
-    setStatusMsg('¡Enlace público de cliente copiado! (Sin botón de Administrador)');
-    setTimeout(() => {
-      setCopied(false);
-      setStatusMsg('');
-    }, 3000);
   };
 
-  const handleShareWhatsApp = () => {
+  const handleShareWhatsApp = async () => {
     if (catalogLabs.length > 0 && activeIncludedCount === 0) {
       setErrorMsg('Todos los laboratorios están ocultos para este perfil. Habilita al menos 1 en "Controlar qué ven".');
       return;
@@ -1040,10 +1367,60 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         : 'Tu número de WhatsApp aún no ha sido asignado por Administración/Supervisión.');
       return;
     }
-    const msg = activeProfileName
-      ? `Hola, te comparto nuestro catálogo virtual de Droguería El Olam (${activeProfileRoleLabel}: ${activeProfileDisplayName}): ${shareUrl}`
-      : `Consulta el catálogo virtual de Droguería El Olam: ${shareUrl}`;
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    setErrorMsg('');
+    const hrs = Number(activeEffectiveVisibility?.timerHours) || 0;
+    const preWin = hrs > 0 ? window.open('', '_blank') : null;
+    try {
+      const { url, timedHours } = await prepareFinalShareUrlForCurrentProfile();
+      const timerNote = timedHours > 0
+        ? ` (Enlace válido por ${timedHours} hora${timedHours === 1 ? '' : 's'} desde que lo abras)`
+        : '';
+      const msg = activeProfileName
+        ? `Hola, te comparto nuestro catálogo virtual de Droguería El Olam (${activeProfileRoleLabel}: ${activeProfileDisplayName})${timerNote}: ${url}`
+        : `Consulta el catálogo virtual de Droguería El Olam${timerNote}: ${url}`;
+      const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+      if (preWin) {
+        try {
+          preWin.opener = null;
+          preWin.location.href = waUrl;
+        } catch (_) {
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+        }
+      } else {
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      }
+      if (timedHours > 0) {
+        setStatusMsg(`⏱️ Enlace enviado por WhatsApp con límite de ${timedHours} hora(s).`);
+      }
+    } catch (err) {
+      if (preWin) try { preWin.close(); } catch (_) {}
+      setErrorMsg(err?.message || 'No se pudo generar el enlace temporal en Supabase.');
+    }
+  };
+
+  const handleOpenClientPreview = async () => {
+    if (catalogLabs.length > 0 && activeIncludedCount === 0) {
+      setErrorMsg('Todos los laboratorios están ocultos para este perfil. Habilita al menos 1 en "Controlar qué ven".');
+      return;
+    }
+    const hrs = Number(activeEffectiveVisibility?.timerHours) || 0;
+    const preWin = hrs > 0 ? window.open('', '_blank') : null;
+    try {
+      const { url } = await prepareFinalShareUrlForCurrentProfile();
+      if (preWin) {
+        try {
+          preWin.opener = null;
+          preWin.location.href = url;
+        } catch (_) {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      if (preWin) try { preWin.close(); } catch (_) {}
+      setErrorMsg(err?.message || 'No se pudo abrir la vista cliente.');
+    }
   };
 
   const iframeSrc = activeTelemarketingMember
@@ -1227,6 +1604,30 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       <span className="text-amber-700 dark:text-amber-400">WhatsApp pendiente de asignar por Administración</span>
                     )}
                   </span>
+                  <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg border ${
+                    activeEffectiveVisibility.timerHours > 0
+                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                  }`}>
+                    <Clock size={13} />
+                    <span>
+                      {activeEffectiveVisibility.timerHours > 0
+                        ? `Tus enlaces duran ${activeEffectiveVisibility.timerHours}h`
+                        : 'Enlaces Ilimitados'}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      loadShareLinks();
+                      setShowVendorLinksModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-indigo-900 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700 text-xs font-bold cursor-pointer transition-all shadow-xs"
+                    title="Ver tus enlaces compartidos, tiempo restante y pedir autorización de más tiempo"
+                  >
+                    <Hourglass size={13} />
+                    <span>Mis Enlaces ({myVendorShareLinks.length})</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -1311,6 +1712,41 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               {canAdmin && (
                 <button
                   type="button"
+                  onClick={() => {
+                    loadShareLinks();
+                    setVisibilityModalTab('timer');
+                    setShowShareFilterModal(true);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm ${
+                    timerSummaryStats.pendingRequestsCount > 0
+                      ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 animate-pulse'
+                      : timerSummaryStats.timedVendorsCount > 0 || timerSummaryStats.globalHours > 0
+                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                        : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600'
+                  }`}
+                  title="Configurar temporizador de enlaces por vendedor (1h, 2h, 4h o Ilimitado), quemar enlaces y autorizar más tiempo"
+                >
+                  <Clock size={13} />
+                  <span>Temporizador</span>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                    timerSummaryStats.pendingRequestsCount > 0
+                      ? 'bg-slate-950 text-amber-300'
+                      : timerSummaryStats.timedVendorsCount > 0 || timerSummaryStats.globalHours > 0
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-slate-400 text-white'
+                  }`}>
+                    {timerSummaryStats.pendingRequestsCount > 0
+                      ? `${timerSummaryStats.pendingRequestsCount} sol.`
+                      : timerSummaryStats.timedVendorsCount > 0
+                        ? `${timerSummaryStats.timedVendorsCount} ven.`
+                        : (timerSummaryStats.globalHours > 0 ? `${timerSummaryStats.globalHours}h` : 'Ilimitado')}
+                  </span>
+                </button>
+              )}
+
+              {canAdmin && (
+                <button
+                  type="button"
                   disabled={savingVisibility}
                   onClick={handleToggleWatermark}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm disabled:opacity-60 ${
@@ -1334,36 +1770,72 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
 
               <button
                 type="button"
+                disabled={mintingShareLink}
                 onClick={handleCopyShareLink}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
                 title="Copiar enlace público del catálogo para enviar a clientes (sin botón de administrador)"
               >
                 {copied ? <Check size={13} /> : <Copy size={13} />}
-                <span>{copied ? 'Copiado' : (activeProfileName ? 'Copiar mi link' : 'Copiar link general')}</span>
+                <span>
+                  {mintingShareLink
+                    ? 'Generando...'
+                    : copied
+                      ? 'Copiado'
+                      : (activeProfileName ? 'Copiar mi link' : 'Copiar link general')}
+                  {!mintingShareLink && !copied && activeEffectiveVisibility.timerHours > 0
+                    ? ` (${activeEffectiveVisibility.timerHours}h)`
+                    : ''}
+                </span>
               </button>
 
               <button
                 type="button"
+                disabled={mintingShareLink}
                 onClick={handleShareWhatsApp}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
                 title="Compartir enlace del catálogo por WhatsApp"
               >
                 <Share2 size={13} />
                 <span>WhatsApp</span>
               </button>
 
-              <a
-                href={shareUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-100 border border-slate-300 dark:border-slate-600 text-xs font-semibold transition-all"
+              <button
+                type="button"
+                disabled={mintingShareLink}
+                onClick={handleOpenClientPreview}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-60 text-slate-700 dark:text-slate-100 border border-slate-300 dark:border-slate-600 text-xs font-semibold transition-all cursor-pointer"
                 title="Abrir vista exacta del cliente en nueva pestaña (sin botón de administrador)"
               >
                 <ExternalLink size={13} />
                 <span className="hidden sm:inline">Vista Cliente</span>
-              </a>
+              </button>
             </div>
           </form>
+
+          {lastTimedShareUrl && (
+            <div className="mt-1.5 flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-700 rounded-lg px-2.5 py-1.5">
+              <Clock size={13} className="text-indigo-700 dark:text-indigo-300 shrink-0" />
+              <span className="text-[11px] font-bold text-indigo-900 dark:text-indigo-200 shrink-0">Último link temporal:</span>
+              <input
+                type="text"
+                readOnly
+                value={lastTimedShareUrl}
+                onClick={(e) => e.target.select()}
+                className="flex-1 min-w-0 text-[11px] font-mono bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 rounded px-2 py-0.5 text-slate-700 dark:text-slate-200"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  try { navigator.clipboard.writeText(lastTimedShareUrl); } catch (_) {}
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }}
+                className="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer shrink-0"
+              >
+                Copiar
+              </button>
+            </div>
+          )}
 
           {(statusMsg || errorMsg) && (
             <div className={`mt-1.5 text-xs font-bold px-2.5 py-1 rounded-lg ${
@@ -2057,12 +2529,12 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                 </button>
               </div>
 
-              {/* PESTAÑAS DEL CONTROL DE VISIBILIDAD: PRECIOS VS LABORATORIOS */}
-              <div className="px-4 pt-2.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
+              {/* PESTAÑAS DEL CONTROL DE VISIBILIDAD: PRECIOS VS LABORATORIOS VS TEMPORIZADOR */}
+              <div className="px-4 pt-2.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2 overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => setVisibilityModalTab('prices')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-black rounded-t-lg border-b-2 transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-black rounded-t-lg border-b-2 transition-all cursor-pointer shrink-0 ${
                     visibilityModalTab === 'prices'
                       ? 'border-indigo-700 text-indigo-800 dark:text-indigo-300 bg-white dark:bg-slate-900'
                       : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
@@ -2081,7 +2553,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                 <button
                   type="button"
                   onClick={() => setVisibilityModalTab('labs')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-black rounded-t-lg border-b-2 transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-black rounded-t-lg border-b-2 transition-all cursor-pointer shrink-0 ${
                     visibilityModalTab === 'labs'
                       ? 'border-indigo-700 text-indigo-800 dark:text-indigo-300 bg-white dark:bg-slate-900'
                       : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
@@ -2089,6 +2561,32 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                 >
                   <Filter size={14} />
                   <span>Laboratorios y Códigos</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    loadShareLinks();
+                    setVisibilityModalTab('timer');
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-black rounded-t-lg border-b-2 transition-all cursor-pointer shrink-0 ${
+                    visibilityModalTab === 'timer'
+                      ? 'border-amber-600 text-amber-900 dark:text-amber-300 bg-white dark:bg-slate-900'
+                      : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  }`}
+                >
+                  <Clock size={14} />
+                  <span>Temporizador y Quemado</span>
+                  {(timerSummaryStats.pendingRequestsCount > 0 || timerSummaryStats.timedVendorsCount > 0 || timerSummaryStats.globalHours > 0) && (
+                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                      timerSummaryStats.pendingRequestsCount > 0
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'bg-indigo-100 text-indigo-900'
+                    }`}>
+                      {timerSummaryStats.pendingRequestsCount > 0
+                        ? `${timerSummaryStats.pendingRequestsCount} sol.`
+                        : `${timerSummaryStats.timedVendorsCount} act.`}
+                    </span>
+                  )}
                 </button>
               </div>
 
@@ -2265,6 +2763,420 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                         </div>
                       </div>
                     )}
+                  </>
+                ) : visibilityModalTab === 'timer' ? (
+                  <>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Elige a qué vendedores aplicarles <strong>temporizador en sus enlaces</strong> (1, 2, 4 o más horas, o <strong>Ilimitado</strong>). El conteo inicia <strong>cuando el cliente abre el link por primera vez</strong>; al vencerse se <strong>quema automáticamente</strong> para evitar que lo compartan con la competencia. Si un vendedor requiere más tiempo, aquí puedes autorizarle 1, 2, más horas o volverlo Ilimitado. <strong>Todo se guarda al instante en la base (Supabase).</strong>
+                    </p>
+
+                    {(savingVisibility || priceAutoSaveFeedback) && (
+                      <div className={`px-3 py-2 rounded-xl text-xs font-bold border ${
+                        priceAutoSaveFeedback.startsWith('Error:')
+                          ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-200'
+                          : savingVisibility
+                            ? 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
+                      }`}>
+                        {savingVisibility ? '⏳ Guardando configuración en Supabase...' : `✓ ${priceAutoSaveFeedback}`}
+                      </div>
+                    )}
+
+                    {/* ACCIONES RÁPIDAS MASIVAS */}
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-black text-slate-800 dark:text-slate-200">
+                        Acciones rápidas (Vendedores de Ruta):
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={savingVisibility}
+                          onClick={() => handleSetAllVendorsTimer('unlimited', 0, true)}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50"
+                        >
+                          ∞ Todos Ilimitado
+                        </button>
+                        {[1, 2, 4].map((h) => (
+                          <button
+                            key={h}
+                            type="button"
+                            disabled={savingVisibility}
+                            onClick={() => handleSetAllVendorsTimer('hours', h, false)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer disabled:opacity-50"
+                          >
+                            ⏱️ {h}h a todos
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* REGLA GENERAL (CATÁLOGO GENERAL) */}
+                    <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-black text-indigo-950 dark:text-indigo-200">
+                          🌐 Catálogo General (y Regla General por defecto)
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                          {visibilityConfig.global?.timerMode === 'hours' && visibilityConfig.global?.timerHours > 0
+                            ? `Expira a las ${visibilityConfig.global.timerHours} hora(s) desde que el cliente lo abre.`
+                            : 'Ilimitado por defecto (no se quema salvo regla individual).'}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={savingVisibility}
+                          onClick={() => handleSetGlobalTimer('unlimited', 0)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                            visibilityConfig.global?.timerMode !== 'hours'
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300'
+                          }`}
+                        >
+                          ∞ Ilimitado
+                        </button>
+                        {[1, 2, 4].map((h) => (
+                          <button
+                            key={h}
+                            type="button"
+                            disabled={savingVisibility}
+                            onClick={() => handleSetGlobalTimer('hours', h)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                              visibilityConfig.global?.timerMode === 'hours' && Number(visibilityConfig.global?.timerHours) === h
+                                ? 'bg-amber-500 text-slate-950 border-amber-500'
+                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300'
+                            }`}
+                          >
+                            {h}h
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* CONFIGURACIÓN INDIVIDUAL POR VENDEDOR */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-slate-800 dark:text-slate-200">
+                          Temporizador por Vendedor ({availableVendors.length})
+                        </span>
+                        <span className="text-[11px] text-slate-500">Se sube directo a Supabase al elegir</span>
+                      </div>
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto p-1">
+                        {availableVendors.map((v) => {
+                          const vKey = getCanonicalPhoneKey(v.name);
+                          const resolved = resolveVisibilityForVendor(visibilityConfig, v.name);
+                          const isTimed = resolved.timerHours > 0;
+                          const customVal = customHoursByVendor[vKey] ?? (isTimed ? String(resolved.timerHours) : '');
+                          return (
+                            <div
+                              key={v.name}
+                              className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
+                                isTimed
+                                  ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-300 dark:border-amber-700'
+                                  : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900 dark:text-white">{v.name}</div>
+                                <div className={`text-[10px] font-bold ${isTimed ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                                  {isTimed
+                                    ? `⏱️ Link dura ${resolved.timerHours} hora(s) al abrir y se quema`
+                                    : '∞ Link ilimitado (no caduca)'}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={savingVisibility}
+                                  onClick={() => handleSetSingleVendorTimer(v.name, v.name, 'unlimited', 0)}
+                                  className={`px-2 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                                    !isTimed
+                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300'
+                                  }`}
+                                >
+                                  Ilimitado
+                                </button>
+                                {[1, 2, 4].map((h) => (
+                                  <button
+                                    key={h}
+                                    type="button"
+                                    disabled={savingVisibility}
+                                    onClick={() => handleSetSingleVendorTimer(v.name, v.name, 'hours', h)}
+                                    className={`px-2 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                                      isTimed && Number(resolved.timerHours) === h
+                                        ? 'bg-amber-500 text-slate-950 border-amber-500'
+                                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300'
+                                    }`}
+                                  >
+                                    {h}h
+                                  </button>
+                                ))}
+                                <div className="inline-flex items-center gap-1">
+                                  <input
+                                    type="number"
+                                    min="0.5"
+                                    max="720"
+                                    step="0.5"
+                                    placeholder="Hrs"
+                                    value={customVal}
+                                    onChange={(e) => setCustomHoursByVendor((p) => ({ ...p, [vKey]: e.target.value }))}
+                                    className="w-12 px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-white"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={savingVisibility || !(Number(customVal) > 0)}
+                                    onClick={() => handleSetSingleVendorTimer(v.name, v.name, 'hours', Number(customVal))}
+                                    className="px-2 py-1 rounded-lg text-[10px] font-black bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white cursor-pointer"
+                                  >
+                                    Fijar
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {telemarketingTeam.map((tm) => {
+                          const resolved = resolveVisibilityForVendor(visibilityConfig, { id: tm.id, name: tm.name, type: 'telemarketing' });
+                          const isTimed = resolved.timerHours > 0;
+                          const tmKey = tm.id;
+                          const customVal = customHoursByVendor[tmKey] ?? (isTimed ? String(resolved.timerHours) : '');
+                          return (
+                            <div
+                              key={tm.id}
+                              className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
+                                isTimed
+                                  ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-300 dark:border-amber-700'
+                                  : 'bg-cyan-50/50 dark:bg-cyan-950/20 border-cyan-200 dark:border-cyan-800'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-slate-900 dark:text-white">🎧 {tm.name} (Telemarketing)</div>
+                                <div className={`text-[10px] font-bold ${isTimed ? 'text-amber-800 dark:text-amber-300' : 'text-cyan-800 dark:text-cyan-300'}`}>
+                                  {isTimed ? `⏱️ Link dura ${resolved.timerHours} hora(s)` : '∞ Enlace fijo Ilimitado'}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={savingVisibility}
+                                  onClick={() => handleSetSingleVendorTimer(`tm:${tm.id}`, tm.name, 'unlimited', 0)}
+                                  className={`px-2 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                                    !isTimed
+                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300'
+                                  }`}
+                                >
+                                  Ilimitado
+                                </button>
+                                {[1, 2, 4].map((h) => (
+                                  <button
+                                    key={h}
+                                    type="button"
+                                    disabled={savingVisibility}
+                                    onClick={() => handleSetSingleVendorTimer(`tm:${tm.id}`, tm.name, 'hours', h)}
+                                    className={`px-2 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
+                                      isTimed && Number(resolved.timerHours) === h
+                                        ? 'bg-amber-500 text-slate-950 border-amber-500'
+                                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300'
+                                    }`}
+                                  >
+                                    {h}h
+                                  </button>
+                                ))}
+                                <div className="inline-flex items-center gap-1">
+                                  <input
+                                    type="number"
+                                    min="0.5"
+                                    max="720"
+                                    step="0.5"
+                                    placeholder="Hrs"
+                                    value={customVal}
+                                    onChange={(e) => setCustomHoursByVendor((p) => ({ ...p, [tmKey]: e.target.value }))}
+                                    className="w-12 px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-white"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={savingVisibility || !(Number(customVal) > 0)}
+                                    onClick={() => handleSetSingleVendorTimer(`tm:${tm.id}`, tm.name, 'hours', Number(customVal))}
+                                    className="px-2 py-1 rounded-lg text-[10px] font-black bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white cursor-pointer"
+                                  >
+                                    Fijar
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* MONITOR EN VIVO DE ENLACES GENERADOS, SOLICITUDES Y QUEMADO */}
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <Hourglass size={14} className="text-amber-600" />
+                          <span>Enlaces Compartidos, Solicitudes y Quemado ({shareLinks.length})</span>
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={loadShareLinks}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-[11px] font-bold cursor-pointer"
+                          >
+                            <RefreshCw size={11} className={loadingShareLinks ? 'animate-spin' : ''} />
+                            <span>Actualizar</span>
+                          </button>
+                          {timerSummaryStats.burnedCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleClearBurnedLinks}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer"
+                            >
+                              <Trash2 size={11} />
+                              <span>Limpiar quemados</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[
+                          { id: 'all', label: `Todos (${shareLinks.length})` },
+                          { id: 'requests', label: `📩 Solicitudes (${timerSummaryStats.pendingRequestsCount})` },
+                          { id: 'active', label: `🟢 Activos / Sin abrir (${timerSummaryStats.activeCount})` },
+                          { id: 'burned', label: `🔥 Quemados (${timerSummaryStats.burnedCount})` }
+                        ].map((f) => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setLinkFilterMode(f.id)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer border ${
+                              linkFilterMode === f.id
+                                ? 'bg-indigo-700 text-white border-indigo-700'
+                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600'
+                            }`}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="space-y-2 max-h-64 overflow-y-auto p-1">
+                        {shareLinks
+                          .filter((link) => {
+                            const st = computeShareLinkStatus(link, nowTickMs).status;
+                            if (linkFilterMode === 'requests') return link.extensionRequest?.status === 'pending';
+                            if (linkFilterMode === 'active') return st === 'active' || st === 'pending' || st === 'unlimited';
+                            if (linkFilterMode === 'burned') return st === 'burned' || st === 'expired';
+                            return true;
+                          })
+                          .map((link) => {
+                            const info = computeShareLinkStatus(link, nowTickMs);
+                            const isBusy = linkActionBusyId === String(link.cloudRowId);
+                            const hasReq = link.extensionRequest?.status === 'pending';
+                            const customExtVal = customExtendHoursByLink[link.token] ?? (hasReq ? String(link.extensionRequest.requestedHours || 2) : '2');
+                            return (
+                              <div
+                                key={link.token}
+                                className={`p-2.5 rounded-xl border space-y-2 ${
+                                  hasReq
+                                    ? 'bg-amber-50 border-amber-400 dark:bg-amber-950/40 dark:border-amber-600'
+                                    : info.status === 'burned' || info.status === 'expired'
+                                      ? 'bg-rose-50/60 border-rose-200 dark:bg-rose-950/25 dark:border-rose-800'
+                                      : 'bg-white border-slate-200 dark:bg-slate-800/70 dark:border-slate-700'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-xs font-black text-slate-900 dark:text-white">{link.sellerName}</span>
+                                      <span className="text-[10px] font-mono text-slate-500">{link.token}</span>
+                                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                        info.status === 'burned' || info.status === 'expired'
+                                          ? 'bg-rose-600 text-white'
+                                          : info.status === 'unlimited'
+                                            ? 'bg-emerald-600 text-white'
+                                            : info.status === 'pending'
+                                              ? 'bg-sky-100 text-sky-900'
+                                              : 'bg-amber-500 text-slate-950'
+                                      }`}>
+                                        {info.status === 'active' ? `⏱️ ${info.remainingLabel}` : info.remainingLabel}
+                                      </span>
+                                    </div>
+                                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                      Creado: {new Date(link.createdAt).toLocaleString('es-GT')} · Aperturas: {link.openCount}
+                                    </div>
+                                    {hasReq && (
+                                      <div className="mt-1 text-[11px] font-black text-amber-900 dark:text-amber-200 bg-amber-200/70 dark:bg-amber-900/50 px-2 py-1 rounded">
+                                        📩 Solicita autorización: +{link.extensionRequest.requestedHours}h {link.extensionRequest.note ? `— "${link.extensionRequest.note}"` : ''}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1">
+                                  {[1, 2, 4].map((h) => (
+                                    <button
+                                      key={h}
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleExtendLink(link, { addHours: h })}
+                                      className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[10px] font-black cursor-pointer"
+                                    >
+                                      +{h}h
+                                    </button>
+                                  ))}
+                                  <div className="inline-flex items-center gap-1">
+                                    <input
+                                      type="number"
+                                      min="0.5"
+                                      max="720"
+                                      step="0.5"
+                                      value={customExtVal}
+                                      onChange={(e) => setCustomExtendHoursByLink((p) => ({ ...p, [link.token]: e.target.value }))}
+                                      className="w-11 px-1 py-0.5 text-[10px] font-bold rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={isBusy || !(Number(customExtVal) > 0)}
+                                      onClick={() => handleExtendLink(link, { addHours: Number(customExtVal) })}
+                                      className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-[10px] font-black cursor-pointer"
+                                    >
+                                      Autorizar
+                                    </button>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleExtendLink(link, { makeUnlimited: true })}
+                                    className="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-[10px] font-black cursor-pointer"
+                                  >
+                                    ∞ Ilimitado
+                                  </button>
+                                  {info.status !== 'burned' && info.status !== 'expired' && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleBurnLink(link)}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[10px] font-black cursor-pointer ml-auto"
+                                    >
+                                      <Flame size={10} />
+                                      <span>Quemar</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        {shareLinks.length === 0 && (
+                          <div className="text-center py-5 text-xs text-slate-500">
+                            Aún no se han generado enlaces temporales. Al configurar horas a un vendedor y copiar/enviar su link por WhatsApp aparecerán aquí en tiempo real.
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </>
                 ) : (
                   <>
@@ -2476,17 +3388,23 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                   onClick={() => setShowShareFilterModal(false)}
                   className="px-3.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-bold cursor-pointer"
                 >
-                  Cancelar
+                  {visibilityModalTab === 'labs' ? 'Cancelar' : 'Cerrar'}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSaveVisibilityToCloud}
-                  disabled={savingVisibility || (visibilityModalTab === 'labs' && catalogLabs.length > 0 && editIncludedCount === 0 && (isEditingGlobalTarget || editUsesCustomRule))}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black shadow-sm cursor-pointer"
-                >
-                  <Save size={14} />
-                  <span>{savingVisibility ? 'Guardando en la nube...' : 'Guardar Cambios en la Nube'}</span>
-                </button>
+                {visibilityModalTab === 'labs' ? (
+                  <button
+                    type="button"
+                    onClick={handleSaveVisibilityToCloud}
+                    disabled={savingVisibility || (catalogLabs.length > 0 && editIncludedCount === 0 && (isEditingGlobalTarget || editUsesCustomRule))}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black shadow-sm cursor-pointer"
+                  >
+                    <Save size={14} />
+                    <span>{savingVisibility ? 'Guardando en la nube...' : 'Guardar Cambios en la Nube'}</span>
+                  </button>
+                ) : (
+                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    ✓ Cada cambio se sube automáticamente a la base en Supabase
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -2712,6 +3630,127 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                   className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer"
                 >
                   Listo
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* MODAL PARA VENDEDORES: VER SUS ENLACES TEMPORALES Y SOLICITAR AUTORIZACIÓN DE MÁS TIEMPO */}
+        {showVendorLinksModal && (
+          <div
+            className="fixed inset-0 z-[102] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+            onClick={(e) => { if (e.target === e.currentTarget) setShowVendorLinksModal(false); }}
+          >
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-indigo-200 dark:border-indigo-800 w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden">
+              <div className="bg-gradient-to-r from-indigo-900 to-blue-900 px-4 py-3 flex items-center justify-between gap-2 text-white">
+                <div className="flex items-center gap-2">
+                  <Hourglass size={18} className="text-amber-300" />
+                  <div>
+                    <h3 className="text-sm font-black">Mis Enlaces Compartidos y Solicitud de Tiempo</h3>
+                    <p className="text-[11px] text-blue-200">
+                      Si un cliente necesita más tiempo después de quemarse el enlace, pide autorización al Supervisor/Administrador.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowVendorLinksModal(false)}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-4 overflow-y-auto flex-1 space-y-2.5">
+                {myVendorShareLinks.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-slate-500">
+                    Aún no tienes enlaces temporales registrados. Cuando copies o envíes un enlace con temporizador, aparecerá aquí.
+                  </div>
+                ) : (
+                  myVendorShareLinks.map((link) => {
+                    const info = computeShareLinkStatus(link, nowTickMs);
+                    const reqHrs = vendorRequestHours[link.token] ?? '2';
+                    const reqNote = vendorRequestNote[link.token] ?? '';
+                    const isBusy = linkActionBusyId === String(link.cloudRowId);
+                    const isPendingReq = link.extensionRequest?.status === 'pending';
+                    return (
+                      <div key={link.token} className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200">{link.token}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            info.status === 'burned' || info.status === 'expired'
+                              ? 'bg-rose-600 text-white'
+                              : info.status === 'unlimited'
+                                ? 'bg-emerald-600 text-white'
+                                : info.status === 'pending'
+                                  ? 'bg-sky-100 text-sky-900'
+                                  : 'bg-amber-500 text-slate-950'
+                          }`}>
+                            {info.status === 'active' ? `⏱️ ${info.remainingLabel}` : info.remainingLabel}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Creado: {new Date(link.createdAt).toLocaleString('es-GT')} · Aperturas: {link.openCount}
+                        </div>
+
+                        {info.status !== 'unlimited' && (
+                          isPendingReq ? (
+                            <div className="text-[11px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/40 px-2.5 py-1.5 rounded-lg">
+                              ⏳ Solicitud enviada (+{link.extensionRequest.requestedHours}h) — Esperando autorización del Administrador/Supervisor.
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              <select
+                                value={reqHrs}
+                                onChange={(e) => setVendorRequestHours((p) => ({ ...p, [link.token]: e.target.value }))}
+                                className="px-2 py-1 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                              >
+                                <option value="1">+1 hora</option>
+                                <option value="2">+2 horas</option>
+                                <option value="4">+4 horas</option>
+                                <option value="8">+8 horas</option>
+                                <option value="24">+24 horas</option>
+                              </select>
+                              <input
+                                type="text"
+                                placeholder="Motivo / Cliente (opcional)"
+                                value={reqNote}
+                                onChange={(e) => setVendorRequestNote((p) => ({ ...p, [link.token]: e.target.value }))}
+                                className="flex-1 min-w-[140px] px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                              />
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleVendorRequestMoreTime(link, Number(reqHrs), reqNote)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50"
+                              >
+                                <Send size={12} />
+                                <span>Pedir Autorización</span>
+                              </button>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <button
+                  type="button"
+                  onClick={loadShareLinks}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  <RefreshCw size={12} className={loadingShareLinks ? 'animate-spin' : ''} />
+                  <span>Actualizar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowVendorLinksModal(false)}
+                  className="px-4 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  Cerrar
                 </button>
               </div>
             </div>

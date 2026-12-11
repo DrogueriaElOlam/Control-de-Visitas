@@ -12,6 +12,8 @@ const CLOUD_VISIBILITY_DATE_KEY = '2099-12-21';
 const CLOUD_VISIBILITY_VENDOR_KEY = 'TIENDA_VISIBILITY_CONFIG';
 const CLOUD_TELEMARKETING_DATE_KEY = '2099-12-20';
 const CLOUD_TELEMARKETING_VENDOR_KEY = 'TIENDA_TELEMARKETING_VAULT';
+export const CLOUD_SHARE_LINKS_DATE_KEY = '2099-12-17';
+export const CLOUD_SHARE_LINKS_VENDOR_KEY = 'TIENDA_SHARE_LINK';
 
 /**
  * Regla estricta de acceso al botón "Administrar" de la Tienda Virtual:
@@ -282,6 +284,17 @@ function normalizePriceMode(val) {
   return 'inherit';
 }
 
+function normalizeTimerMode(val, fallbackHours = 0) {
+  if (val === 'unlimited' || val === 'hours' || val === 'inherit') return val;
+  return Number(fallbackHours) > 0 ? 'hours' : 'inherit';
+}
+
+function normalizeTimerHours(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.min(720, Math.round(num * 100) / 100);
+}
+
 function normalizeVisibilityConfig(raw) {
   const globalRaw = raw?.global && typeof raw.global === 'object' ? raw.global : {};
   const perVendorRaw = raw?.perVendor && typeof raw.perVendor === 'object' ? raw.perVendor : {};
@@ -290,14 +303,20 @@ function normalizeVisibilityConfig(raw) {
   Object.entries(perVendorRaw).forEach(([k, val]) => {
     const cleanKey = normalizeText(k);
     if (!cleanKey || !val || typeof val !== 'object') return;
+    const vHours = normalizeTimerHours(val.timerHours);
     perVendor[cleanKey] = {
       useCustom: Boolean(val.useCustom),
       excludedIds: Array.from(new Set((Array.isArray(val.excludedIds) ? val.excludedIds : []).map((x) => String(x)).filter(Boolean))),
       hideZeroPrice: Boolean(val.hideZeroPrice),
       hideDisponibleCodes: Boolean(val.hideDisponibleCodes),
-      priceMode: normalizePriceMode(val.priceMode)
+      priceMode: normalizePriceMode(val.priceMode),
+      timerMode: normalizeTimerMode(val.timerMode, vHours),
+      timerHours: vHours
     };
   });
+
+  const gHours = normalizeTimerHours(globalRaw.timerHours);
+  const gTimerMode = globalRaw.timerMode === 'hours' && gHours > 0 ? 'hours' : 'unlimited';
 
   return {
     tipo: 'tienda_visibility_config',
@@ -306,7 +325,9 @@ function normalizeVisibilityConfig(raw) {
       hideZeroPrice: Boolean(globalRaw.hideZeroPrice),
       hideDisponibleCodes: Boolean(globalRaw.hideDisponibleCodes),
       hidePrices: Boolean(globalRaw.hidePrices),
-      watermarkEnabled: globalRaw.watermarkEnabled !== false
+      watermarkEnabled: globalRaw.watermarkEnabled !== false,
+      timerMode: gTimerMode,
+      timerHours: gTimerMode === 'hours' ? gHours : 0
     },
     perVendor,
     updatedAt: raw?.updatedAt || ''
@@ -326,16 +347,22 @@ export function getStoredVisibilityConfig() {
 export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
   const normalized = normalizeVisibilityConfig(config || {});
   let lookupKeys = [];
+  let isTelemarketingTarget = false;
   if (vendorNameOrTarget && typeof vendorNameOrTarget === 'object') {
     const idKey = vendorNameOrTarget.id ? normalizeText(String(vendorNameOrTarget.id)) : '';
     const nameKey = vendorNameOrTarget.name ? getCanonicalPhoneKey(vendorNameOrTarget.name) : '';
+    if (vendorNameOrTarget.type === 'telemarketing' || vendorNameOrTarget.tmId || idKey.startsWith('tm_')) {
+      isTelemarketingTarget = true;
+    }
     if (idKey) lookupKeys.push(idKey);
     if (nameKey && nameKey !== idKey) lookupKeys.push(nameKey);
   } else {
     const rawStr = String(vendorNameOrTarget || '').trim();
     if (rawStr.startsWith('tm:')) {
+      isTelemarketingTarget = true;
       lookupKeys.push(normalizeText(rawStr.slice(3)));
     } else if (rawStr) {
+      if (rawStr.toLowerCase().startsWith('tm_')) isTelemarketingTarget = true;
       const k = getCanonicalPhoneKey(rawStr);
       if (k) lookupKeys.push(k);
     }
@@ -356,6 +383,21 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
 
   const watermarkEnabled = normalized.global.watermarkEnabled !== false;
 
+  // Regla de temporizador por defecto: Telemarketing hereda 'unlimited' salvo configuración explícita para mantener sus links fijos
+  const rawTimerMode = vendorEntry ? normalizeTimerMode(vendorEntry.timerMode, vendorEntry.timerHours) : 'inherit';
+  let timerHours = 0;
+  let timerMode = 'unlimited';
+  if (rawTimerMode === 'hours' && Number(vendorEntry?.timerHours) > 0) {
+    timerMode = 'hours';
+    timerHours = normalizeTimerHours(vendorEntry.timerHours);
+  } else if (rawTimerMode === 'unlimited') {
+    timerMode = 'unlimited';
+    timerHours = 0;
+  } else if (!isTelemarketingTarget && normalized.global.timerMode === 'hours' && Number(normalized.global.timerHours) > 0) {
+    timerMode = 'hours';
+    timerHours = normalizeTimerHours(normalized.global.timerHours);
+  }
+
   if (vendorEntry && vendorEntry.useCustom) {
     return {
       excludedIds: vendorEntry.excludedIds,
@@ -364,6 +406,9 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
       hidePrices,
       priceMode,
       watermarkEnabled,
+      timerMode,
+      timerHours,
+      rawTimerMode,
       isCustom: true
     };
   }
@@ -374,6 +419,9 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
     hidePrices,
     priceMode,
     watermarkEnabled,
+    timerMode,
+    timerHours,
+    rawTimerMode,
     isCustom: false
   };
 }
@@ -572,7 +620,8 @@ export function buildPublicCatalogUrl({
   excludedLabIds = [],
   hideZeroPrice = false,
   hideDisponibleCodes = false,
-  hidePrices = false
+  hidePrices = false,
+  linkToken = ''
 } = {}) {
   const base = getCatalogBaseUrl();
   const sep = base.includes('?') ? '&' : '?';
@@ -589,6 +638,9 @@ export function buildPublicCatalogUrl({
     parts.push(`vp=${encodeURIComponent(cleanPhone)}`);
   }
   parts.push('cliente=1');
+  if (linkToken && String(linkToken).trim()) {
+    parts.push(`lt=${encodeURIComponent(String(linkToken).trim())}`);
+  }
 
   const allIds = Array.isArray(allLabIds) ? allLabIds.map((id) => String(id)).filter(Boolean) : [];
   const exSet = new Set((Array.isArray(excludedLabIds) ? excludedLabIds : []).map((id) => String(id)).filter(Boolean));
@@ -667,4 +719,276 @@ export function buildAllVendorsPayload(vendorsList = [], telemarketingList = [])
 
 export function buildVendorSellersPayload(vendorsList = [], telemarketingList = []) {
   return buildAllVendorsPayload(vendorsList, telemarketingList).filter((v) => Boolean(v.phone));
+}
+
+/* ================= ENLACES TEMPORALES CON TEMPORIZADOR, QUEMADO Y EXTENSIÓN ================= */
+
+export function generateShareLinkToken() {
+  const tsPart = Date.now().toString(36).toUpperCase();
+  const randPart = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `TL_${tsPart}_${randPart}`;
+}
+
+export function normalizeShareLinkRecord(rawRow) {
+  if (!rawRow || typeof rawRow !== 'object') return null;
+  const d = rawRow.supervision_data && typeof rawRow.supervision_data === 'object' ? rawRow.supervision_data : rawRow;
+  if (!d || d.tipo !== 'tienda_share_link' || !d.token) return null;
+  return {
+    cloudRowId: rawRow.id && !d.id ? rawRow.id : (rawRow.id || null),
+    tipo: 'tienda_share_link',
+    token: String(d.token).trim(),
+    sellerKey: String(d.sellerKey || '').trim(),
+    sellerName: String(d.sellerName || 'Catálogo General').trim(),
+    sellerPhone: sanitizeWhatsAppPhone(d.sellerPhone || ''),
+    tmId: String(d.tmId || '').trim(),
+    createdBy: String(d.createdBy || d.sellerName || 'Usuario').trim(),
+    createdAt: d.createdAt || rawRow.created_at || new Date().toISOString(),
+    durationHours: normalizeTimerHours(d.durationHours),
+    unlimited: Boolean(d.unlimited),
+    firstOpenedAt: d.firstOpenedAt || null,
+    expiresAt: d.expiresAt || null,
+    burned: Boolean(d.burned),
+    burnedAt: d.burnedAt || null,
+    burnedReason: d.burnedReason || null,
+    openCount: Number(d.openCount) || 0,
+    lastOpenedAt: d.lastOpenedAt || null,
+    extensionRequest: d.extensionRequest && typeof d.extensionRequest === 'object' ? d.extensionRequest : null,
+    extendedHistory: Array.isArray(d.extendedHistory) ? d.extendedHistory : [],
+    clientLabel: String(d.clientLabel || '').trim()
+  };
+}
+
+export function computeShareLinkStatus(link, nowMs = Date.now()) {
+  if (!link || typeof link !== 'object') {
+    return { status: 'invalid', remainingMs: 0, remainingLabel: 'Inválido' };
+  }
+  if (link.burned) {
+    return { status: 'burned', remainingMs: 0, remainingLabel: 'Quemado' };
+  }
+  if (link.unlimited || Number(link.durationHours) <= 0) {
+    return { status: 'unlimited', remainingMs: Infinity, remainingLabel: 'Ilimitado' };
+  }
+  if (!link.firstOpenedAt || !link.expiresAt) {
+    const hrs = Number(link.durationHours) || 0;
+    return {
+      status: 'pending',
+      remainingMs: hrs * 3600000,
+      remainingLabel: `Sin abrir (${hrs}h al abrir)`
+    };
+  }
+  const expMs = Date.parse(link.expiresAt);
+  if (!Number.isFinite(expMs)) {
+    return { status: 'expired', remainingMs: 0, remainingLabel: 'Expirado' };
+  }
+  const diff = expMs - nowMs;
+  if (diff <= 0) {
+    return { status: 'expired', remainingMs: 0, remainingLabel: 'Tiempo agotado (Quemado)' };
+  }
+  const totalSec = Math.floor(diff / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const hh = String(h).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return {
+    status: 'active',
+    remainingMs: diff,
+    remainingLabel: `${hh}:${mm}:${ss}`
+  };
+}
+
+export async function createShareLinkRecord({
+  token = '',
+  sellerName = 'Catálogo General',
+  sellerPhone = '',
+  tmId = '',
+  createdBy = '',
+  durationHours = 0,
+  unlimited = false,
+  clientLabel = ''
+} = {}) {
+  const cleanToken = String(token || '').trim() || generateShareLinkToken();
+  const cleanSeller = sellerName ? normalizeVendorName(sellerName) : 'Catálogo General';
+  const hrs = unlimited ? 0 : normalizeTimerHours(durationHours);
+  const nowIso = new Date().toISOString();
+
+  const payload = {
+    tipo: 'tienda_share_link',
+    token: cleanToken,
+    sellerKey: tmId ? normalizeText(String(tmId)) : getCanonicalPhoneKey(cleanSeller),
+    sellerName: cleanSeller,
+    sellerPhone: sanitizeWhatsAppPhone(sellerPhone),
+    tmId: String(tmId || '').trim(),
+    createdBy: String(createdBy || cleanSeller).trim(),
+    createdAt: nowIso,
+    durationHours: hrs,
+    unlimited: Boolean(unlimited || hrs <= 0),
+    firstOpenedAt: null,
+    expiresAt: null,
+    burned: false,
+    burnedAt: null,
+    burnedReason: null,
+    openCount: 0,
+    lastOpenedAt: null,
+    extensionRequest: null,
+    extendedHistory: [],
+    clientLabel: String(clientLabel || '').trim()
+  };
+
+  const { data, error } = await supabase
+    .from('daily_supervision_history')
+    .insert([{
+      date: CLOUD_SHARE_LINKS_DATE_KEY,
+      vendor_name: CLOUD_SHARE_LINKS_VENDOR_KEY,
+      supervision_data: payload
+    }])
+    .select('id, created_at, supervision_data');
+
+  if (error) {
+    throw new Error(`No se pudo registrar el enlace temporal en Supabase: ${error.message}`);
+  }
+
+  return normalizeShareLinkRecord(data?.[0] || { supervision_data: payload });
+}
+
+export async function fetchShareLinksFromCloud({ limit = 300 } = {}) {
+  const { data, error } = await supabase
+    .from('daily_supervision_history')
+    .select('id, created_at, supervision_data')
+    .eq('date', CLOUD_SHARE_LINKS_DATE_KEY)
+    .eq('vendor_name', CLOUD_SHARE_LINKS_VENDOR_KEY)
+    .order('id', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(`No se pudieron cargar los enlaces temporales: ${error.message}`);
+  }
+
+  return (Array.isArray(data) ? data : []).map(normalizeShareLinkRecord).filter(Boolean);
+}
+
+async function updateShareLinkCloudRow(cloudRowId, updaterFn) {
+  if (!cloudRowId) throw new Error('Identificador de enlace inválido.');
+  const { data: rows, error: selErr } = await supabase
+    .from('daily_supervision_history')
+    .select('id, created_at, supervision_data')
+    .eq('id', cloudRowId)
+    .limit(1);
+
+  if (selErr || !rows || !rows[0]) {
+    throw new Error(selErr?.message || 'No se encontró el enlace en Supabase.');
+  }
+
+  const current = normalizeShareLinkRecord(rows[0]);
+  if (!current) throw new Error('Registro de enlace corrupto.');
+
+  const { cloudRowId: _omit, ...baseData } = current;
+  const nextData = updaterFn({ ...baseData });
+
+  const { data: updated, error: updErr } = await supabase
+    .from('daily_supervision_history')
+    .update({ supervision_data: nextData })
+    .eq('id', cloudRowId)
+    .select('id, created_at, supervision_data');
+
+  if (updErr) {
+    throw new Error(`No se pudo actualizar el enlace: ${updErr.message}`);
+  }
+  return normalizeShareLinkRecord(updated?.[0] || { id: cloudRowId, supervision_data: nextData });
+}
+
+export async function extendShareLinkInCloud(cloudRowId, { addHours = 0, makeUnlimited = false, grantedBy = 'Admin' } = {}) {
+  return updateShareLinkCloudRow(cloudRowId, (d) => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const prevExt = Array.isArray(d.extendedHistory) ? d.extendedHistory : [];
+
+    if (makeUnlimited) {
+      return {
+        ...d,
+        unlimited: true,
+        burned: false,
+        burnedAt: null,
+        burnedReason: null,
+        extensionRequest: null,
+        extendedHistory: [...prevExt, { at: nowIso, by: grantedBy, type: 'unlimited' }]
+      };
+    }
+
+    const extra = normalizeTimerHours(addHours);
+    if (extra <= 0) return d;
+
+    const baseExpMs = d.expiresAt ? Date.parse(d.expiresAt) : NaN;
+    const isStillActive = !d.burned && Number.isFinite(baseExpMs) && baseExpMs > nowMs;
+
+    let nextFirstOpened = d.firstOpenedAt;
+    let nextExpiresAt = d.expiresAt;
+    let nextDuration = Number(d.durationHours) || 0;
+
+    if (!d.firstOpenedAt) {
+      // Si aún no ha sido abierto, aumentar su duración configurada al abrir
+      nextDuration = Math.round((nextDuration + extra) * 100) / 100;
+    } else if (isStillActive) {
+      nextExpiresAt = new Date(baseExpMs + extra * 3600000).toISOString();
+      nextDuration = Math.round((nextDuration + extra) * 100) / 100;
+    } else {
+      // Ya estaba vencido o quemado: reactivar desde este instante por +extra horas
+      nextFirstOpened = d.firstOpenedAt || nowIso;
+      nextExpiresAt = new Date(nowMs + extra * 3600000).toISOString();
+      nextDuration = extra;
+    }
+
+    return {
+      ...d,
+      unlimited: false,
+      burned: false,
+      burnedAt: null,
+      burnedReason: null,
+      durationHours: nextDuration,
+      firstOpenedAt: nextFirstOpened,
+      expiresAt: nextExpiresAt,
+      extensionRequest: null,
+      extendedHistory: [...prevExt, { at: nowIso, by: grantedBy, addedHours: extra }]
+    };
+  });
+}
+
+export async function burnShareLinkInCloud(cloudRowId, reason = 'manual_admin') {
+  return updateShareLinkCloudRow(cloudRowId, (d) => ({
+    ...d,
+    unlimited: false,
+    burned: true,
+    burnedAt: new Date().toISOString(),
+    burnedReason: reason,
+    extensionRequest: null
+  }));
+}
+
+export async function requestShareLinkExtensionInCloud(cloudRowId, { requestedBy = '', requestedHours = 2, note = '' } = {}) {
+  const hrs = normalizeTimerHours(requestedHours) || 2;
+  return updateShareLinkCloudRow(cloudRowId, (d) => ({
+    ...d,
+    extensionRequest: {
+      status: 'pending',
+      requestedBy: String(requestedBy || d.sellerName || 'Vendedor').trim(),
+      requestedHours: hrs,
+      note: String(note || '').trim(),
+      requestedAt: new Date().toISOString()
+    }
+  }));
+}
+
+export async function deleteBurnedShareLinksInCloud(cloudRowIds = []) {
+  const ids = (Array.isArray(cloudRowIds) ? cloudRowIds : []).filter(Boolean);
+  if (ids.length === 0) return;
+  const { error } = await supabase
+    .from('daily_supervision_history')
+    .delete()
+    .in('id', ids)
+    .eq('date', CLOUD_SHARE_LINKS_DATE_KEY)
+    .eq('vendor_name', CLOUD_SHARE_LINKS_VENDOR_KEY);
+  if (error) {
+    throw new Error(`No se pudieron depurar los enlaces: ${error.message}`);
+  }
 }

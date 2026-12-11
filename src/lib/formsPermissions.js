@@ -17,7 +17,7 @@ export function normalizeText(str) {
  */
 export function isSuperUser(currentUser) {
   if (!currentUser) return false;
-  if (currentUser.role === 'admin') return true;
+  if (currentUser.role === 'admin' || currentUser.role === 'supervisor') return true;
   const nameNorm = normalizeText(currentUser.name);
   return nameNorm.includes('antonio celada') || nameNorm.includes('administrador');
 }
@@ -27,6 +27,11 @@ export function isSuperUser(currentUser) {
  */
 export function matchesVendorUser(recordVendor, currentUserName) {
   if (!recordVendor || !currentUserName) return false;
+  const rCanon = normalizeText(normalizeVendorName(recordVendor));
+  const uCanon = normalizeText(normalizeVendorName(currentUserName));
+  if (rCanon && uCanon && (rCanon === uCanon || rCanon.includes(uCanon) || uCanon.includes(rCanon))) {
+    return true;
+  }
   const rNorm = normalizeText(recordVendor);
   const uNorm = normalizeText(currentUserName);
   return rNorm === uNorm || rNorm.includes(uNorm) || uNorm.includes(rNorm);
@@ -51,7 +56,7 @@ export function filterRecordsByUser(records, currentUser, getVendorName) {
   });
 }
 
-import { ALL_ROUTES, getRoutesForVendor, sortRoutes } from './db';
+import { ALL_ROUTES, getRoutesForVendor, sortRoutes, normalizeVendorName } from './db';
 
 export { ALL_ROUTES, getRoutesForVendor, sortRoutes };
 

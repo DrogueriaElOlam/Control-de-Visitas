@@ -26,6 +26,9 @@ import {
   processMultipleBoletasFast,
   distributeBoletasIntoGrid,
   savePlantillaBoletasRecord,
+  saveBoletaDraftToIDB,
+  getBoletaDraftFromIDB,
+  deleteBoletaDraftFromIDB,
   OFFICIAL_VENDORS_LIST,
   loadImageElement,
   drawBoletaOnCanvas,
@@ -138,8 +141,10 @@ export default function PlantillaBoletas({ currentUser }) {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showSaveBanner, setShowSaveBanner] = useState(false);
+  const [saveWarningMsg, setSaveWarningMsg] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState(null);
+  const draftHydratedRef = useRef(false);
 
   const persistenceKey = currentUser?.name
     ? `plantillaBoletas_${currentUser.name.replace(/\s+/g, '_')}`
@@ -166,23 +171,49 @@ export default function PlantillaBoletas({ currentUser }) {
     }
   }, [isSuper, currentUser?.name, currentUser?.route, availableRutas]);
 
-  // Restaurar imágenes persistidas localmente al abrir
+  // Restaurar imágenes persistidas localmente (localStorage o IndexedDB) al abrir
   useEffect(() => {
-    if (persistedImagesData && Object.keys(persistedImagesData).length > 0) {
-      setImages(persistedImagesData);
-      let maxP = 1;
-      Object.keys(persistedImagesData).forEach((k) => {
-        const p = parseInt(String(k).split('-')[0], 10);
-        if (!isNaN(p) && p > maxP) maxP = p;
-      });
-      setPages(Array.from({ length: maxP }, (_, i) => i + 1));
-      setTargetBoletasCount(maxP * 4);
-    }
+    let active = true;
+    const hydrateInitialImages = async () => {
+      let sourceImages =
+        persistedImagesData && Object.keys(persistedImagesData).length > 0
+          ? persistedImagesData
+          : null;
+
+      if (!sourceImages) {
+        const idbDraft = await getBoletaDraftFromIDB(persistenceKey);
+        if (idbDraft && Object.keys(idbDraft).length > 0) {
+          sourceImages = idbDraft;
+        }
+      }
+
+      if (active && sourceImages && Object.keys(sourceImages).length > 0) {
+        setImages(sourceImages);
+        let maxP = 1;
+        Object.keys(sourceImages).forEach((k) => {
+          const p = parseInt(String(k).split('-')[0], 10);
+          if (!isNaN(p) && p > maxP) maxP = p;
+        });
+        setPages(Array.from({ length: maxP }, (_, i) => i + 1));
+        setTargetBoletasCount(maxP * 4);
+      }
+      draftHydratedRef.current = true;
+    };
+    hydrateInitialImages();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
     setPersistedImagesData(images);
-  }, [images, setPersistedImagesData]);
+    if (!draftHydratedRef.current) return;
+    if (images && Object.keys(images).length > 0) {
+      saveBoletaDraftToIDB(persistenceKey, images).catch(() => {});
+    } else {
+      deleteBoletaDraftFromIDB(persistenceKey).catch(() => {});
+    }
+  }, [images, setPersistedImagesData, persistenceKey]);
 
   // Sincronizar valores del editor cuando cambia la casilla seleccionada o se modifica con botones rápidos
   useEffect(() => {
@@ -410,14 +441,17 @@ export default function PlantillaBoletas({ currentUser }) {
     }
   };
 
-  // Guardar en Historial (Supabase + LocalStorage)
-  const handleSaveToHistory = async () => {
+  // Guardar en Historial (Supabase + IndexedDB + LocalStorage)
+  const handleSaveToHistory = async (silentAuto = false) => {
     if (totalLoadedBoletas === 0) {
-      alert('Por favor carga al menos una imagen de boleta antes de guardar la plantilla.');
-      return;
+      if (!silentAuto) {
+        alert('Por favor carga al menos una imagen de boleta antes de guardar la plantilla.');
+      }
+      return null;
     }
 
     setIsSaving(true);
+    setSaveWarningMsg('');
     try {
       saveForm();
       const saved = await savePlantillaBoletasRecord({
@@ -433,13 +467,35 @@ export default function PlantillaBoletas({ currentUser }) {
       if (saved?.id) {
         setEditingRecordId(saved.id);
       }
-      setShowSaveBanner(true);
-      setTimeout(() => setShowSaveBanner(false), 4000);
+      if (saved?.cloudSynced) {
+        setSaveWarningMsg('');
+        if (!silentAuto) {
+          setShowSaveBanner(true);
+          setTimeout(() => setShowSaveBanner(false), 4500);
+        }
+      } else {
+        setShowSaveBanner(false);
+        setSaveWarningMsg(
+          `Plantilla guardada solo en este dispositivo (sin sincronizar a la nube${saved?.cloudError ? `: ${saved.cloudError}` : ''}). Revisa tu conexión y presiona "Guardar" de nuevo.`
+        );
+      }
+      return saved;
     } catch (err) {
       console.error('Error guardando plantilla de boletas:', err);
-      alert('Error al guardar la plantilla en el historial.');
+      setSaveWarningMsg('Ocurrió un inconveniente al respaldar la plantilla en el historial.');
+      if (!silentAuto) {
+        alert('Error al guardar la plantilla en el historial.');
+      }
+      return null;
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Respaldar automáticamente en Historial si el usuario imprime o exporta sin haber presionado "Guardar"
+  const autoSaveBeforeExport = () => {
+    if (totalLoadedBoletas > 0) {
+      handleSaveToHistory(true).catch(() => {});
     }
   };
 
@@ -456,8 +512,9 @@ export default function PlantillaBoletas({ currentUser }) {
     setPages(recPages);
     setImages(record.images || {});
     setTargetBoletasCount(recPages.length * 4);
-    setEditingRecordId(record.id);
+    setEditingRecordId(record.cloudRowId || record.id);
     setEditingBox(null);
+    setSaveWarningMsg('');
   };
 
   const handleClear = () => {
@@ -468,7 +525,9 @@ export default function PlantillaBoletas({ currentUser }) {
       setEditingRecordId(null);
       setEditingBox(null);
       setPersistedImagesData({});
+      setSaveWarningMsg('');
       localStorage.removeItem(persistenceKey);
+      deleteBoletaDraftFromIDB(persistenceKey).catch(() => {});
     }
   };
 
@@ -487,6 +546,7 @@ export default function PlantillaBoletas({ currentUser }) {
 
   // Imprimir directamente horneando primero las modificaciones (rotación, zoom, encuadre) para que salga 100% idéntico
   const handlePrint = async () => {
+    autoSaveBeforeExport();
     await printBoletasWithExactBaking({
       pages,
       images,
@@ -502,6 +562,7 @@ export default function PlantillaBoletas({ currentUser }) {
 
   // Descargar HTML oficial imprimible con todas las modificaciones horneadas
   const handleExportHtml = async () => {
+    autoSaveBeforeExport();
     await downloadBoletasHtmlWithExactBaking({
       pages,
       images,
@@ -517,6 +578,7 @@ export default function PlantillaBoletas({ currentUser }) {
 
   // Exportar a PDF usando exactamente las imágenes horneadas de cada casilla (4 por hoja tamaño Carta)
   const exportToPDF = async () => {
+    autoSaveBeforeExport();
     const bakedMap = await bakeAllBoletasMap(images);
 
     const pdf = new jsPDF({
@@ -596,7 +658,7 @@ export default function PlantillaBoletas({ currentUser }) {
         <div className="flex gap-2 mb-5 flex-wrap items-center">
           <button
             type="button"
-            onClick={handleSaveToHistory}
+            onClick={() => handleSaveToHistory(false)}
             disabled={isSaving}
             className="flex items-center gap-2 bg-yellow-400 text-black px-4 py-2 rounded-lg hover:bg-yellow-500 font-bold text-sm sm:text-base shadow-sm transition-all cursor-pointer disabled:opacity-50"
           >
@@ -658,8 +720,21 @@ export default function PlantillaBoletas({ currentUser }) {
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             <span>
               ✓ Plantilla guardada exitosamente en el Historial en la nube ({totalLoadedBoletas} boletas de{' '}
-              {metadata.vendedor || 'General'}). Lista para imprimir cuando se necesite.
+              {metadata.vendedor || currentUser?.name || 'General'}). Lista para imprimir cuando se necesite.
             </span>
+          </div>
+        )}
+
+        {saveWarningMsg && (
+          <div className="bg-amber-50 border-2 border-amber-400 text-amber-900 px-4 py-3 rounded-xl mb-4 font-bold text-sm flex items-center justify-between gap-3 shadow-xs">
+            <span>⚠️ {saveWarningMsg}</span>
+            <button
+              type="button"
+              onClick={() => handleSaveToHistory(false)}
+              className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shrink-0 cursor-pointer"
+            >
+              Reintentar Nube
+            </button>
           </div>
         )}
 

@@ -65,7 +65,17 @@ class FormsErrorBoundary extends React.Component {
 export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
   const isSuper = isSuperUser(currentUser);
   const isAdmin = currentUser?.role === 'admin' || isSuper;
-  const [activeForm, setActiveForm] = useState(isAdmin ? 'supervision' : 'apertura');
+  const [activeForm, setActiveForm] = useState(() => {
+    try {
+      const requested = typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('modal_forms')
+        : '';
+      const allowedPublic = ['apertura', 'viaticos', 'liquidacion-viaticos', 'liquidacion-recibos', 'plantilla-boletas'];
+      if (requested && allowedPublic.includes(requested)) return requested;
+      if (requested && isAdmin && (requested === 'supervision' || requested === 'supervision-central')) return requested;
+    } catch (_) {}
+    return isAdmin ? 'supervision' : 'apertura';
+  });
 
   // Asegurar que si un vendedor abre el modal, nunca quede en pestañas exclusivas de admin
   useEffect(() => {

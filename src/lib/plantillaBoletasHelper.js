@@ -1,10 +1,14 @@
 // Droguería El Olam - Motor de Carga Masiva Ultrarrápida, Renderizado Exacto WYSIWYG (Canvas), Impresión Oficial e Historial en la Nube para Plantilla de Boletas
-import { supabase } from './supabase';
+import { supabase } from './supabase.js';
 import { LOGO_DATA_URI } from './logo';
 import { injectPrintFeatures, downloadHtmlFile } from './printHtmlHelper';
 
 export const BOLETAS_HISTORY_LOCAL_KEY = 'olam_plantilla_boletas_history_v1';
-export const BOLETAS_CLOUD_DATE_KEY = '2099-12-24';
+export const BOLETAS_CLOUD_DATE_KEY = '2099-12-18';
+export const BOLETAS_LEGACY_CLOUD_DATE_KEY = '2099-12-24';
+const BOLETAS_IDB_NAME = 'olam_boletas_idb_v1';
+const BOLETAS_IDB_STORE_RECORDS = 'records';
+const BOLETAS_IDB_STORE_DRAFTS = 'drafts';
 
 export const OFFICIAL_VENDORS_LIST = [
   'Ana Lucia Marroquin',
@@ -656,10 +660,244 @@ export function generatePlantillaBoletasHtml({ pages = [1], images = {}, metadat
 </html>`;
 }
 
+function openBoletasIDB() {
+  if (typeof window === 'undefined' || !window.indexedDB) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(BOLETAS_IDB_NAME, 1);
+      req.onupgradeneeded = (ev) => {
+        const db = ev.target.result;
+        if (!db.objectStoreNames.contains(BOLETAS_IDB_STORE_RECORDS)) {
+          db.createObjectStore(BOLETAS_IDB_STORE_RECORDS, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(BOLETAS_IDB_STORE_DRAFTS)) {
+          db.createObjectStore(BOLETAS_IDB_STORE_DRAFTS, { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = (ev) => resolve(ev.target.result);
+      req.onerror = () => resolve(null);
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGetAllFromStore(storeName) {
+  const db = await openBoletasIDB();
+  if (!db) return [];
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(storeName, 'readonly');
+      const store = tx.objectStore(storeName);
+      const req = store.getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => resolve([]);
+    } catch (_) {
+      resolve([]);
+    }
+  });
+}
+
+async function idbPutRecord(record) {
+  if (!record || !record.id) return;
+  const db = await openBoletasIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(BOLETAS_IDB_STORE_RECORDS, 'readwrite');
+      tx.objectStore(BOLETAS_IDB_STORE_RECORDS).put({ ...record, id: String(record.id) });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+async function idbSyncRecordsList(records) {
+  if (!Array.isArray(records)) return;
+  const db = await openBoletasIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(BOLETAS_IDB_STORE_RECORDS, 'readwrite');
+      const store = tx.objectStore(BOLETAS_IDB_STORE_RECORDS);
+      store.clear();
+      records.forEach((rec) => {
+        if (rec && rec.id) {
+          store.put({ ...rec, id: String(rec.id) });
+        }
+      });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+async function idbDeleteRecord(recordId) {
+  const db = await openBoletasIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(BOLETAS_IDB_STORE_RECORDS, 'readwrite');
+      tx.objectStore(BOLETAS_IDB_STORE_RECORDS).delete(String(recordId));
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+export async function saveBoletaDraftToIDB(draftKey, draftPayload) {
+  if (!draftKey) return false;
+  const db = await openBoletasIDB();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(BOLETAS_IDB_STORE_DRAFTS, 'readwrite');
+      tx.objectStore(BOLETAS_IDB_STORE_DRAFTS).put({
+        key: String(draftKey),
+        payload: draftPayload,
+        updatedAt: new Date().toISOString()
+      });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+export async function getBoletaDraftFromIDB(draftKey) {
+  if (!draftKey) return null;
+  const db = await openBoletasIDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(BOLETAS_IDB_STORE_DRAFTS, 'readonly');
+      const req = tx.objectStore(BOLETAS_IDB_STORE_DRAFTS).get(String(draftKey));
+      req.onsuccess = () => resolve(req.result?.payload || null);
+      req.onerror = () => resolve(null);
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
+
+export async function deleteBoletaDraftFromIDB(draftKey) {
+  if (!draftKey) return false;
+  const db = await openBoletasIDB();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(BOLETAS_IDB_STORE_DRAFTS, 'readwrite');
+      tx.objectStore(BOLETAS_IDB_STORE_DRAFTS).delete(String(draftKey));
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+async function recompressDataUrlIfNeeded(dataUrl, maxDimension = 960, quality = 0.72) {
+  if (!dataUrl || typeof document === 'undefined') return dataUrl;
+  const img = await loadImageElement(dataUrl);
+  if (!img) return dataUrl;
+  try {
+    let width = img.naturalWidth || img.width || 1;
+    let height = img.naturalHeight || img.height || 1;
+    if (width > maxDimension || height > maxDimension) {
+      if (width > height) {
+        height = Math.round((height * maxDimension) / width);
+        width = maxDimension;
+      } else {
+        width = Math.round((width * maxDimension) / height);
+        height = maxDimension;
+      }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    const out = canvas.toDataURL('image/jpeg', quality);
+    return out && out.length < dataUrl.length ? out : dataUrl;
+  } catch (_) {
+    return dataUrl;
+  }
+}
+
+async function prepareImagesPayloadForCloud(cleanImages) {
+  const keys = Object.keys(cleanImages || {});
+  if (keys.length === 0) return {};
+
+  const approxBytes = JSON.stringify(cleanImages).length;
+  const hasOversizedSingle = keys.some((k) => String(cleanImages[k]?.src || '').length > 350000);
+
+  if (approxBytes <= 1300000 && !hasOversizedSingle) {
+    return cleanImages;
+  }
+
+  // Compresión nivel 1 para cargas numerosas (20-80 boletas) o imágenes sin comprimir
+  const pass1 = {};
+  await Promise.all(
+    keys.map(async (k) => {
+      const item = cleanImages[k];
+      const nextSrc = await recompressDataUrlIfNeeded(item.src, 960, 0.72);
+      pass1[k] = { ...item, src: nextSrc };
+    })
+  );
+
+  if (JSON.stringify(pass1).length <= 2200000) {
+    return pass1;
+  }
+
+  // Compresión nivel 2 si aún supera 2.2 MB
+  const pass2 = {};
+  await Promise.all(
+    keys.map(async (k) => {
+      const item = pass1[k];
+      const nextSrc = await recompressDataUrlIfNeeded(item.src, 760, 0.6);
+      pass2[k] = { ...item, src: nextSrc };
+    })
+  );
+  return pass2;
+}
+
+/**
+ * Valida estrictamente que un registro pertenezca a Plantillas de Boletas
+ * y excluye configuraciones ajenas como MASTER_CONFIG (vendor_viaticos_templates).
+ */
+export function isValidBoletaHistoryPayload(datos, raw = null) {
+  if (!datos || typeof datos !== 'object') return false;
+  const vendorName = String(raw?.vendor_name || datos.vendedor || '').trim();
+  if (vendorName === 'MASTER_CONFIG') return false;
+
+  if (datos.tipo) {
+    return datos.tipo === 'plantilla_boletas_record';
+  }
+
+  // Compatibilidad solo si tiene imágenes reales cargadas y no corresponde a otro módulo
+  const hasRealImages = Boolean(
+    datos.images &&
+      typeof datos.images === 'object' &&
+      Object.keys(datos.images).some((k) => Boolean(datos.images[k]?.src))
+  );
+  return hasRealImages;
+}
+
 /**
  * Normaliza un registro del historial de plantillas de boletas
  */
-function normalizeBoletaHistoryRecord(raw, idx = 0) {
+export function normalizeBoletaHistoryRecord(raw, idx = 0) {
   if (!raw) return null;
   let datos = raw.supervision_data || raw.datos || raw;
   if (typeof datos === 'string') {
@@ -669,14 +907,26 @@ function normalizeBoletaHistoryRecord(raw, idx = 0) {
       return null;
     }
   }
-  if (!datos || typeof datos !== 'object') return null;
+  if (!isValidBoletaHistoryPayload(datos, raw)) return null;
 
   const images = datos.images && typeof datos.images === 'object' ? datos.images : {};
   const pages = Array.isArray(datos.pages) && datos.pages.length > 0 ? datos.pages : [1];
-  const totalBoletas = Object.keys(images).filter((k) => Boolean(images[k]?.src)).length;
+  const loadedCount = Object.keys(images).filter((k) => Boolean(images[k]?.src)).length;
+  const totalBoletas = loadedCount > 0 ? loadedCount : Number(datos.totalBoletas) || 0;
+
+  const rawCloudId =
+    raw.cloudRowId ||
+    (/^\d+$/.test(String(raw.id || '')) ? Number(raw.id) : null);
+
+  const clientRecordId = datos.id && !/^\d+$/.test(String(datos.id)) ? String(datos.id) : null;
+  const canonicalId = rawCloudId ? String(rawCloudId) : String(raw.id || datos.id || `boletas_${Date.now()}_${idx}`);
 
   return {
-    id: raw.id || datos.id || `boletas_${Date.now()}_${idx}`,
+    id: canonicalId,
+    cloudRowId: rawCloudId,
+    clientRecordId,
+    cloudSynced: typeof raw.cloudSynced === 'boolean' ? raw.cloudSynced : Boolean(rawCloudId),
+    cloudError: raw.cloudError || null,
     vendedor: datos.vendedor || raw.vendor_name || 'General',
     ruta: datos.ruta || '',
     referencia: datos.referencia || '',
@@ -684,8 +934,8 @@ function normalizeBoletaHistoryRecord(raw, idx = 0) {
     pages,
     images,
     totalBoletas,
-    totalPaginas: pages.length,
-    fecha_creacion: datos.fecha_creacion || raw.created_at || new Date().toISOString()
+    totalPaginas: Number(datos.totalPaginas) || pages.length,
+    fecha_creacion: datos.fecha_creacion || raw.created_at || datos.updated_at || new Date().toISOString()
   };
 }
 
@@ -702,80 +952,310 @@ export function getLocalBoletasHistory() {
 }
 
 export function saveLocalBoletasHistory(records) {
+  if (!Array.isArray(records)) return;
+  // Guardar respaldo completo en IndexedDB sin límite de 5MB
+  idbSyncRecordsList(records).catch(() => {});
+
+  // Espejo optimizado en localStorage (intenta guardar recientes si cabe en la cuota de 5MB)
   try {
-    if (!Array.isArray(records)) return;
-    localStorage.setItem(BOLETAS_HISTORY_LOCAL_KEY, JSON.stringify(records.slice(0, 40)));
-  } catch (err) {
-    console.warn('Aviso cuota localStorage en historial de boletas (respaldado en Supabase):', err);
+    localStorage.setItem(BOLETAS_HISTORY_LOCAL_KEY, JSON.stringify(records.slice(0, 25)));
+  } catch (_) {
+    try {
+      // Si el historial con imágenes supera la cuota de 5MB de localStorage, conservar solo los más recientes
+      for (const limit of [10, 5, 2, 1]) {
+        try {
+          localStorage.setItem(BOLETAS_HISTORY_LOCAL_KEY, JSON.stringify(records.slice(0, limit)));
+          return;
+        } catch (__) {}
+      }
+      localStorage.removeItem(BOLETAS_HISTORY_LOCAL_KEY);
+    } catch (__) {}
   }
 }
 
+export function mergeBoletasHistoryLists(cloudRecords = [], localRecords = []) {
+  const byKey = new Map();
+  const ordered = [];
+
+  const getKeys = (rec) => {
+    const ks = [];
+    if (rec.cloudRowId) ks.push(`cloud:${rec.cloudRowId}`);
+    if (rec.clientRecordId) ks.push(`client:${rec.clientRecordId}`);
+    if (rec.id) ks.push(`id:${rec.id}`);
+    return ks;
+  };
+
+  for (const rec of cloudRecords) {
+    if (!rec) continue;
+    const keys = getKeys(rec);
+    const existing = keys.map((k) => byKey.get(k)).find(Boolean);
+    if (!existing) {
+      ordered.push(rec);
+      keys.forEach((k) => byKey.set(k, rec));
+    }
+  }
+
+  for (const rec of localRecords) {
+    if (!rec) continue;
+    const keys = getKeys(rec);
+    const existing = keys.map((k) => byKey.get(k)).find(Boolean);
+    if (!existing) {
+      ordered.push(rec);
+      keys.forEach((k) => byKey.set(k, rec));
+    } else if (Object.keys(existing.images || {}).length === 0 && Object.keys(rec.images || {}).length > 0) {
+      // Conservar imágenes recuperadas localmente si el registro de nube viniera solo con metadatos
+      existing.images = rec.images;
+      existing.totalBoletas = rec.totalBoletas || existing.totalBoletas;
+    }
+  }
+
+  return ordered.sort(
+    (a, b) => new Date(b.fecha_creacion || 0).getTime() - new Date(a.fecha_creacion || 0).getTime()
+  );
+}
+
 /**
- * Obtiene el historial completo de Plantillas de Boletas combinando Supabase y respaldo local
+ * Escanea borradores locales sin guardar en Historial (localStorage e IndexedDB) para recuperarlos.
  */
-export async function fetchPlantillaBoletasHistory() {
-  const localRecords = getLocalBoletasHistory();
-  let cloudRecords = [];
+export async function scanLocalUnsavedBoletasDrafts(savedHistoryRecords = []) {
+  const drafts = [];
+  const seenKeys = new Set();
+
+  const savedImageSignatures = new Set(
+    (savedHistoryRecords || []).map((r) => {
+      const keys = Object.keys(r.images || {}).filter((k) => Boolean(r.images[k]?.src)).sort();
+      return `${keys.length}|${keys.map((k) => String(r.images[k]?.src || '').slice(-40)).join(',')}`;
+    })
+  );
+
+  const registerDraft = (draftKey, imagesObj, updatedAt = null) => {
+    if (!imagesObj || typeof imagesObj !== 'object' || seenKeys.has(draftKey)) return;
+    const validKeys = Object.keys(imagesObj).filter((k) => Boolean(imagesObj[k]?.src)).sort();
+    if (validKeys.length === 0) return;
+
+    const sig = `${validKeys.length}|${validKeys.map((k) => String(imagesObj[k]?.src || '').slice(-40)).join(',')}`;
+    if (savedImageSignatures.has(sig)) return;
+
+    seenKeys.add(draftKey);
+    let maxP = 1;
+    validKeys.forEach((k) => {
+      const p = parseInt(String(k).split('-')[0], 10);
+      if (!isNaN(p) && p > maxP) maxP = p;
+    });
+
+    const vendorGuess = draftKey.startsWith('plantillaBoletas_')
+      ? draftKey.replace('plantillaBoletas_', '').replace(/_/g, ' ').trim()
+      : 'General';
+
+    drafts.push({
+      draftKey,
+      vendedor: vendorGuess || 'General',
+      pages: Array.from({ length: maxP }, (_, i) => i + 1),
+      images: imagesObj,
+      totalBoletas: validKeys.length,
+      totalPaginas: maxP,
+      updatedAt: updatedAt || new Date().toISOString()
+    });
+  };
 
   try {
-    const { data, error } = await supabase
-      .from('daily_supervision_history')
-      .select('*')
-      .eq('date', BOLETAS_CLOUD_DATE_KEY)
-      .order('created_at', { ascending: false });
+    const idbDrafts = await idbGetAllFromStore(BOLETAS_IDB_STORE_DRAFTS);
+    idbDrafts.forEach((entry) => {
+      if (entry?.key && entry?.payload) {
+        registerDraft(entry.key, entry.payload, entry.updatedAt);
+      }
+    });
+  } catch (_) {}
 
-    if (!error && Array.isArray(data)) {
-      cloudRecords = data
-        .map((row, idx) => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k === 'plantillaBoletas' || k.startsWith('plantillaBoletas_'))) {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(k) || '{}');
+            registerDraft(k, parsed);
+          } catch (_) {}
+        }
+      }
+    }
+  } catch (_) {}
+
+  return drafts;
+}
+
+/**
+ * Obtiene el historial completo de Plantillas de Boletas con diagnóstico detallado:
+ * 1) Descubrimiento ligero de metadatos por tipo y fechas (2099-12-18 y legado 2099-12-24),
+ * 2) Hidratación por lotes pequeños (5 registros) evitando timeouts por imágenes pesadas,
+ * 3) Fusión con respaldo completo en IndexedDB y localStorage.
+ */
+export async function fetchPlantillaBoletasHistoryDetailed() {
+  const idbLocal = await idbGetAllFromStore(BOLETAS_IDB_STORE_RECORDS)
+    .then((rows) => rows.map((r, i) => normalizeBoletaHistoryRecord(r, i)).filter(Boolean))
+    .catch(() => []);
+  const lsLocal = getLocalBoletasHistory();
+  const localRecords = mergeBoletasHistoryLists(idbLocal, lsLocal);
+
+  const localByCloudId = new Map();
+  localRecords.forEach((r) => {
+    if (r.cloudRowId) localByCloudId.set(String(r.cloudRowId), r);
+  });
+
+  let cloudRecords = [];
+  let cloudError = null;
+
+  try {
+    const discoveredRowsMap = new Map();
+    const lightCols =
+      'id,date,vendor_name,created_at,tipo:supervision_data->>tipo,boleta_id:supervision_data->>id,vendedor:supervision_data->>vendedor,fecha:supervision_data->>fecha,totalBoletas:supervision_data->>totalBoletas,fecha_creacion:supervision_data->>fecha_creacion';
+
+    // 1A. Buscar por tipo = plantilla_boletas_record en TODA la tabla (cualquier fecha)
+    let from = 0;
+    const pageSize = 500;
+    while (true) {
+      const { data, error } = await supabase
+        .from('daily_supervision_history')
+        .select(lightCols)
+        .eq('supervision_data->>tipo', 'plantilla_boletas_record')
+        .order('id', { ascending: false })
+        .range(from, from + pageSize - 1);
+
+      if (error) {
+        cloudError = error.message || 'Error consultando registros de boletas en la nube.';
+        break;
+      }
+      if (!Array.isArray(data) || data.length === 0) break;
+      data.forEach((row) => discoveredRowsMap.set(String(row.id), row));
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+
+    // 1B. Respaldo por fechas dedicada (2099-12-18) y legada (2099-12-24) excluyendo MASTER_CONFIG
+    const { data: datedMeta, error: datedErr } = await supabase
+      .from('daily_supervision_history')
+      .select(lightCols)
+      .in('date', [BOLETAS_CLOUD_DATE_KEY, BOLETAS_LEGACY_CLOUD_DATE_KEY])
+      .neq('vendor_name', 'MASTER_CONFIG')
+      .order('id', { ascending: false })
+      .limit(500);
+
+    if (datedErr && !cloudError) {
+      cloudError = datedErr.message || 'Error consultando registros legados en la nube.';
+    }
+    if (Array.isArray(datedMeta)) {
+      datedMeta.forEach((row) => {
+        if (!row.tipo || row.tipo === 'plantilla_boletas_record') {
+          discoveredRowsMap.set(String(row.id), row);
+        }
+      });
+    }
+
+    const discoveredIds = Array.from(discoveredRowsMap.keys())
+      .map(Number)
+      .filter((n) => !isNaN(n))
+      .sort((a, b) => b - a);
+
+    // Determinar cuáles IDs ya están hidratados en memoria local con imágenes completas y cuáles faltan
+    const idsToFetch = [];
+    for (const rowId of discoveredIds) {
+      const meta = discoveredRowsMap.get(String(rowId));
+      const cached = localByCloudId.get(String(rowId));
+      const cachedImgsCount = Object.keys(cached?.images || {}).filter((k) => Boolean(cached.images[k]?.src)).length;
+      const metaFc = meta?.fecha_creacion || meta?.created_at || '';
+      if (cached && cachedImgsCount > 0 && cached.fecha_creacion === metaFc) {
+        cloudRecords.push({ ...cached, cloudSynced: true });
+      } else {
+        idsToFetch.push(rowId);
+      }
+    }
+
+    // 2. Hidratación segura en lotes pequeños de 5 IDs (evita timeouts por imágenes pesadas)
+    const batchSize = 5;
+    for (let i = 0; i < idsToFetch.length; i += batchSize) {
+      const chunk = idsToFetch.slice(i, i + batchSize);
+      const { data: fullRows, error: chunkErr } = await supabase
+        .from('daily_supervision_history')
+        .select('*')
+        .in('id', chunk);
+
+      if (!chunkErr && Array.isArray(fullRows)) {
+        fullRows.forEach((row, idx) => {
           const norm = normalizeBoletaHistoryRecord(row, idx);
-          if (norm) norm.cloudRowId = row.id;
-          return norm;
-        })
-        .filter(Boolean);
+          if (norm) {
+            norm.cloudRowId = row.id;
+            norm.cloudSynced = true;
+            cloudRecords.push(norm);
+          }
+        });
+      } else {
+        // Reintento individual 1x1 si el lote de 5 falló por peso de una plantilla
+        if (chunkErr && !cloudError) {
+          cloudError = chunkErr.message || 'Algunas plantillas tardaron en descargarse.';
+        }
+        for (const singleId of chunk) {
+          const { data: singleRows, error: singleErr } = await supabase
+            .from('daily_supervision_history')
+            .select('*')
+            .eq('id', singleId)
+            .limit(1);
+
+          if (!singleErr && Array.isArray(singleRows) && singleRows[0]) {
+            const norm = normalizeBoletaHistoryRecord(singleRows[0], 0);
+            if (norm) {
+              norm.cloudRowId = singleRows[0].id;
+              norm.cloudSynced = true;
+              cloudRecords.push(norm);
+            }
+          }
+        }
+      }
     }
   } catch (err) {
+    cloudError = err?.message || 'Error consultando historial de boletas en la nube.';
     console.warn('Error consultando historial de boletas en la nube:', err);
   }
 
-  const mergedMap = new Map();
-  for (const rec of cloudRecords) {
-    mergedMap.set(String(rec.id), rec);
-  }
-  for (const rec of localRecords) {
-    if (!mergedMap.has(String(rec.id))) {
-      mergedMap.set(String(rec.id), rec);
-    }
-  }
-
-  const finalList = Array.from(mergedMap.values()).sort(
-    (a, b) => new Date(b.fecha_creacion || 0).getTime() - new Date(a.fecha_creacion || 0).getTime()
-  );
-
+  const finalList = mergeBoletasHistoryLists(cloudRecords, localRecords);
   saveLocalBoletasHistory(finalList);
-  return finalList;
+
+  const localOnlyCount = finalList.filter((r) => !r.cloudSynced).length;
+  return { records: finalList, cloudError, localOnlyCount };
 }
 
 /**
- * Guarda o actualiza una Plantilla de Boletas en Supabase y LocalStorage
+ * Wrapper compatible que retorna directamente la lista combinada de historial de boletas
+ */
+export async function fetchPlantillaBoletasHistory() {
+  const { records } = await fetchPlantillaBoletasHistoryDetailed();
+  return records;
+}
+
+/**
+ * Guarda o actualiza una Plantilla de Boletas en Supabase, IndexedDB y LocalStorage
  */
 export async function savePlantillaBoletasRecord({ id = null, vendedor, ruta, referencia, fecha, pages, images }) {
   const nowIso = new Date().toISOString();
-  const recordId = id || `boletas_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const isNumericId = id !== null && id !== undefined && /^\d+$/.test(String(id));
+  const recordId = id && !isNumericId
+    ? String(id)
+    : `boletas_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-  // No guardar bakedSrc duplicado en la nube para ahorrar mitad de espacio (se guarda src + ajustes y el script/baker lo procesa al instante)
-  const cleanImagesForStorage = {};
+  // No guardar bakedSrc duplicado y optimizar peso si hay decenas de boletas
+  const rawCleanImages = {};
   Object.keys(images || {}).forEach((k) => {
     if (images[k]?.src) {
       const { bakedSrc, ...rest } = images[k];
-      cleanImagesForStorage[k] = rest;
+      rawCleanImages[k] = rest;
     }
   });
 
+  const cleanImagesForStorage = await prepareImagesPayloadForCloud(rawCleanImages);
   const totalBoletas = Object.keys(cleanImagesForStorage).length;
 
   const recordPayload = {
     tipo: 'plantilla_boletas_record',
-    id: recordId,
+    id: isNumericId ? Number(id) : recordId,
     vendedor: vendedor || 'General',
     ruta: ruta || '',
     referencia: referencia || '',
@@ -784,38 +1264,63 @@ export async function savePlantillaBoletasRecord({ id = null, vendedor, ruta, re
     images: cleanImagesForStorage,
     totalBoletas,
     totalPaginas: Array.isArray(pages) ? pages.length : 1,
-    fecha_creacion: nowIso
+    fecha_creacion: nowIso,
+    updated_at: nowIso
   };
 
   let savedCloudId = null;
+  let cloudError = null;
+  let targetCloudDate = BOLETAS_CLOUD_DATE_KEY;
 
   try {
-    if (id) {
-      const { data: existingRows } = await supabase
-        .from('daily_supervision_history')
-        .select('id, supervision_data')
-        .eq('date', BOLETAS_CLOUD_DATE_KEY);
+    let existingCloudId = null;
 
-      const matchRow = (existingRows || []).find(
-        (r) => String(r.id) === String(id) || String(r.supervision_data?.id) === String(id)
-      );
-
-      if (matchRow) {
-        const { error: updErr } = await supabase
+    if (id !== null && id !== undefined && String(id).trim() !== '') {
+      if (isNumericId) {
+        const { data: matchById } = await supabase
           .from('daily_supervision_history')
-          .update({
-            vendor_name: recordPayload.vendedor,
-            supervision_data: recordPayload
-          })
-          .eq('id', matchRow.id);
+          .select('id, date, vendor_name')
+          .eq('id', Number(id))
+          .limit(1);
 
-        if (!updErr) {
-          savedCloudId = matchRow.id;
+        if (matchById && matchById[0] && matchById[0].vendor_name !== 'MASTER_CONFIG') {
+          existingCloudId = matchById[0].id;
+          targetCloudDate = matchById[0].date || BOLETAS_CLOUD_DATE_KEY;
+        }
+      }
+
+      if (!existingCloudId) {
+        const { data: matchByJsonId } = await supabase
+          .from('daily_supervision_history')
+          .select('id, date, vendor_name')
+          .in('date', [BOLETAS_CLOUD_DATE_KEY, BOLETAS_LEGACY_CLOUD_DATE_KEY])
+          .eq('supervision_data->>id', String(id))
+          .limit(1);
+
+        if (matchByJsonId && matchByJsonId[0] && matchByJsonId[0].vendor_name !== 'MASTER_CONFIG') {
+          existingCloudId = matchByJsonId[0].id;
+          targetCloudDate = matchByJsonId[0].date || BOLETAS_CLOUD_DATE_KEY;
         }
       }
     }
 
-    if (!savedCloudId) {
+    if (existingCloudId) {
+      recordPayload.id = existingCloudId;
+      const { error: updErr } = await supabase
+        .from('daily_supervision_history')
+        .update({
+          date: BOLETAS_CLOUD_DATE_KEY,
+          vendor_name: recordPayload.vendedor,
+          supervision_data: recordPayload
+        })
+        .eq('id', existingCloudId);
+
+      if (updErr) {
+        cloudError = updErr.message || 'No se pudo actualizar en Supabase.';
+      } else {
+        savedCloudId = existingCloudId;
+      }
+    } else {
       const { data: insData, error: insErr } = await supabase
         .from('daily_supervision_history')
         .insert([
@@ -827,19 +1332,32 @@ export async function savePlantillaBoletasRecord({ id = null, vendedor, ruta, re
         ])
         .select('id');
 
-      if (!insErr && insData && insData[0]) {
+      if (insErr) {
+        cloudError = insErr.message || 'No se pudo guardar en Supabase.';
+      } else if (insData && insData[0]) {
         savedCloudId = insData[0].id;
         recordPayload.id = savedCloudId;
       }
     }
   } catch (err) {
+    cloudError = err?.message || 'Error de conexión al guardar en la nube.';
     console.warn('Error guardando plantilla de boletas en Supabase:', err);
   }
 
-  const normalized = normalizeBoletaHistoryRecord(recordPayload);
+  const normalized = normalizeBoletaHistoryRecord({
+    ...recordPayload,
+    cloudRowId: savedCloudId || (isNumericId ? Number(id) : null),
+    cloudSynced: Boolean(savedCloudId),
+    cloudError
+  });
+
+  await idbPutRecord(normalized);
   const currentLocal = getLocalBoletasHistory();
   const filteredLocal = currentLocal.filter(
-    (r) => String(r.id) !== String(id) && String(r.id) !== String(normalized.id)
+    (r) =>
+      String(r.id) !== String(id) &&
+      String(r.id) !== String(normalized.id) &&
+      (!normalized.clientRecordId || String(r.clientRecordId) !== String(normalized.clientRecordId))
   );
   const updatedLocal = [normalized, ...filteredLocal];
   saveLocalBoletasHistory(updatedLocal);
@@ -848,28 +1366,41 @@ export async function savePlantillaBoletasRecord({ id = null, vendedor, ruta, re
 }
 
 /**
- * Elimina una Plantilla de Boletas del Historial (Supabase + LocalStorage)
+ * Elimina una Plantilla de Boletas del Historial (Supabase + IndexedDB + LocalStorage)
  */
 export async function deletePlantillaBoletasRecord(recordId) {
   try {
+    const targetIds = new Set();
+    if (/^\d+$/.test(String(recordId || ''))) {
+      targetIds.add(Number(recordId));
+    }
+
     const { data: rows } = await supabase
       .from('daily_supervision_history')
-      .select('id, supervision_data')
-      .eq('date', BOLETAS_CLOUD_DATE_KEY);
+      .select('id, vendor_name')
+      .in('date', [BOLETAS_CLOUD_DATE_KEY, BOLETAS_LEGACY_CLOUD_DATE_KEY])
+      .eq('supervision_data->>id', String(recordId));
 
-    const targets = (rows || []).filter(
-      (r) => String(r.id) === String(recordId) || String(r.supervision_data?.id) === String(recordId)
-    );
+    (rows || []).forEach((r) => {
+      if (r.vendor_name !== 'MASTER_CONFIG') targetIds.add(r.id);
+    });
 
-    for (const t of targets) {
-      await supabase.from('daily_supervision_history').delete().eq('id', t.id);
+    for (const targetId of targetIds) {
+      await supabase
+        .from('daily_supervision_history')
+        .delete()
+        .eq('id', targetId)
+        .neq('vendor_name', 'MASTER_CONFIG');
     }
   } catch (err) {
     console.warn('Error eliminando registro de boletas en Supabase:', err);
   }
 
+  await idbDeleteRecord(recordId);
   const currentLocal = getLocalBoletasHistory();
-  const updatedLocal = currentLocal.filter((r) => String(r.id) !== String(recordId));
+  const updatedLocal = currentLocal.filter(
+    (r) => String(r.id) !== String(recordId) && String(r.cloudRowId) !== String(recordId)
+  );
   saveLocalBoletasHistory(updatedLocal);
   return true;
 }
