@@ -295,6 +295,12 @@ function normalizeTimerHours(val) {
   return Math.min(720, Math.round(num * 100) / 100);
 }
 
+export function normalizeWatermarkOpacity(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0.26;
+  return Math.min(0.85, Math.max(0.06, Math.round(num * 100) / 100));
+}
+
 function normalizeVisibilityConfig(raw) {
   const globalRaw = raw?.global && typeof raw.global === 'object' ? raw.global : {};
   const perVendorRaw = raw?.perVendor && typeof raw.perVendor === 'object' ? raw.perVendor : {};
@@ -326,6 +332,7 @@ function normalizeVisibilityConfig(raw) {
       hideDisponibleCodes: Boolean(globalRaw.hideDisponibleCodes),
       hidePrices: Boolean(globalRaw.hidePrices),
       watermarkEnabled: globalRaw.watermarkEnabled !== false,
+      watermarkOpacity: normalizeWatermarkOpacity(globalRaw.watermarkOpacity),
       timerMode: gTimerMode,
       timerHours: gTimerMode === 'hours' ? gHours : 0
     },
@@ -382,6 +389,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
     : (priceMode === 'show' ? false : Boolean(normalized.global.hidePrices));
 
   const watermarkEnabled = normalized.global.watermarkEnabled !== false;
+  const watermarkOpacity = normalizeWatermarkOpacity(normalized.global.watermarkOpacity);
 
   // Regla de temporizador por defecto: Telemarketing hereda 'unlimited' salvo configuración explícita para mantener sus links fijos
   const rawTimerMode = vendorEntry ? normalizeTimerMode(vendorEntry.timerMode, vendorEntry.timerHours) : 'inherit';
@@ -406,6 +414,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
       hidePrices,
       priceMode,
       watermarkEnabled,
+      watermarkOpacity,
       timerMode,
       timerHours,
       rawTimerMode,
@@ -419,6 +428,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
     hidePrices,
     priceMode,
     watermarkEnabled,
+    watermarkOpacity,
     timerMode,
     timerHours,
     rawTimerMode,

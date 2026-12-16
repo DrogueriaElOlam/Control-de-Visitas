@@ -33,7 +33,11 @@ import {
   Clock,
   Flame,
   Hourglass,
-  Send
+  Send,
+  Plus,
+  Minus,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 import { DEFAULT_VENDORS, normalizeVendorName } from '../lib/db';
 import {
@@ -43,6 +47,7 @@ import {
   saveBatchVendorWhatsAppPhones,
   syncVendorPhonesFromCloud,
   buildPublicCatalogUrl,
+  normalizeWatermarkOpacity,
   buildVendorSellersPayload,
   buildAllVendorsPayload,
   sanitizeWhatsAppPhone,
@@ -129,6 +134,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   const [linkFilterMode, setLinkFilterMode] = useState('all'); // 'all' | 'requests' | 'active' | 'burned'
   const [customHoursByVendor, setCustomHoursByVendor] = useState({});
   const [customExtendHoursByLink, setCustomExtendHoursByLink] = useState({});
+  const [selectedTimerVendorKeys, setSelectedTimerVendorKeys] = useState([]);
+  const [bulkTimerHours, setBulkTimerHours] = useState('2');
+  const [globalTimerDraftHours, setGlobalTimerDraftHours] = useState('2');
   const [showVendorLinksModal, setShowVendorLinksModal] = useState(false);
   const [vendorRequestHours, setVendorRequestHours] = useState({});
   const [vendorRequestNote, setVendorRequestNote] = useState({});
@@ -357,6 +365,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         sellersList: sellersPayload,
         allVendorsList: allVendorsPayload,
         watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
+        watermarkOpacity: normalizeWatermarkOpacity(visibilityConfig.global?.watermarkOpacity),
         allVisibilityConfig: visibilityConfig,
         shareTimerMode: activeEffectiveVisibility.timerMode || 'unlimited',
         shareTimerHours: Number(activeEffectiveVisibility.timerHours) || 0,
@@ -368,6 +377,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               hideDisponibleCodes: activeEffectiveVisibility.hideDisponibleCodes,
               hidePrices: activeEffectiveVisibility.hidePrices,
               watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
+              watermarkOpacity: normalizeWatermarkOpacity(visibilityConfig.global?.watermarkOpacity),
               timerMode: activeEffectiveVisibility.timerMode || 'unlimited',
               timerHours: Number(activeEffectiveVisibility.timerHours) || 0
             }
@@ -380,6 +390,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               hideDisponibleCodes: activeEffectiveVisibility.hideDisponibleCodes,
               hidePrices: activeEffectiveVisibility.hidePrices,
               watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
+              watermarkOpacity: normalizeWatermarkOpacity(visibilityConfig.global?.watermarkOpacity),
               timerMode: activeEffectiveVisibility.timerMode || 'unlimited',
               timerHours: Number(activeEffectiveVisibility.timerHours) || 0
             }
@@ -436,7 +447,8 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               hideZeroPrice: nextNz,
               hideDisponibleCodes: nextNd,
               hidePrices: Boolean(prev.global?.hidePrices),
-              watermarkEnabled: prev.global?.watermarkEnabled !== false
+              watermarkEnabled: prev.global?.watermarkEnabled !== false,
+              watermarkOpacity: normalizeWatermarkOpacity(prev.global?.watermarkOpacity)
             }
           };
           latestVisibilityRef.current = nextCfg;
@@ -708,6 +720,91 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   };
 
   // --- CONTROLES DE TEMPORIZADOR DE ENLACES POR VENDEDOR (AUTO-GUARDADO INMEDIATO EN SUPABASE) ---
+  const stepHoursValue = (rawVal, delta) => {
+    const cur = Number(rawVal);
+    if (!Number.isFinite(cur) || cur <= 0) {
+      return delta > 0 ? '1' : '0.5';
+    }
+    let next;
+    if (delta > 0) {
+      next = cur < 1 ? 1 : Math.floor(cur) + 1;
+    } else {
+      if (cur <= 0.5) next = 0.5;
+      else if (cur <= 1) next = 0.5;
+      else next = Math.max(0.5, Math.ceil(cur) - 1);
+    }
+    return String(Math.min(720, Math.round(next * 100) / 100));
+  };
+
+  const timerSelectableItems = useMemo(() => {
+    const items = [];
+    availableVendors.forEach((v) => {
+      const k = getCanonicalPhoneKey(v.name);
+      if (k) items.push({ selectKey: `v:${k}`, type: 'vendor', mapKey: k, name: v.name });
+    });
+    telemarketingTeam.forEach((tm) => {
+      if (tm?.id) items.push({ selectKey: `tm:${tm.id}`, type: 'telemarketing', mapKey: tm.id, name: tm.name });
+    });
+    return items;
+  }, [availableVendors, telemarketingTeam]);
+
+  const toggleSelectTimerTarget = (selectKey) => {
+    if (!canAdmin) return;
+    setSelectedTimerVendorKeys((prev) =>
+      prev.includes(selectKey) ? prev.filter((k) => k !== selectKey) : [...prev, selectKey]
+    );
+  };
+
+  const handleSelectAllTimerTargets = () => {
+    if (!canAdmin) return;
+    setSelectedTimerVendorKeys(timerSelectableItems.map((it) => it.selectKey));
+  };
+
+  const handleDeselectAllTimerTargets = () => {
+    if (!canAdmin) return;
+    setSelectedTimerVendorKeys([]);
+  };
+
+  const handleApplyTimerToSelected = (mode, hours = 0) => {
+    if (!canAdmin) return;
+    const selectedSet = new Set(selectedTimerVendorKeys);
+    const chosen = timerSelectableItems.filter((it) => selectedSet.has(it.selectKey));
+    if (chosen.length === 0) {
+      setErrorMsg('Marca al menos un vendedor/ejecutiva o presiona "Seleccionar todo".');
+      return;
+    }
+    const cleanHrs = mode === 'hours' ? Math.max(0.5, Math.min(720, Number(hours) || 2)) : 0;
+    const nextTimerMode = mode === 'hours' ? 'hours' : 'unlimited';
+    const label = nextTimerMode === 'hours'
+      ? `Temporizador de ${cleanHrs} hora(s) aplicado a ${chosen.length} seleccionado(s) en Supabase.`
+      : `Enlaces configurados como Ilimitados para ${chosen.length} seleccionado(s) en Supabase.`;
+
+    return persistPriceConfigChange((prev) => {
+      const nextPerVendor = { ...(prev.perVendor || {}) };
+      chosen.forEach((item) => {
+        const ex = nextPerVendor[item.mapKey] || (item.type === 'telemarketing' ? nextPerVendor[`tm:${item.mapKey}`] : null) || {};
+        nextPerVendor[item.mapKey] = {
+          ...ex,
+          useCustom: Boolean(ex.useCustom),
+          excludedIds: Array.isArray(ex.excludedIds) ? ex.excludedIds : (prev.global?.excludedIds || []),
+          hideZeroPrice: ex.hideZeroPrice != null ? Boolean(ex.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
+          hideDisponibleCodes: ex.hideDisponibleCodes != null ? Boolean(ex.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
+          priceMode: ex.priceMode || 'inherit',
+          timerMode: nextTimerMode,
+          timerHours: cleanHrs
+        };
+      });
+      const allSelected = chosen.length === timerSelectableItems.length;
+      return {
+        ...prev,
+        global: (nextTimerMode === 'unlimited' && allSelected)
+          ? { ...(prev.global || {}), timerMode: 'unlimited', timerHours: 0 }
+          : (prev.global || {}),
+        perVendor: nextPerVendor
+      };
+    }, label);
+  };
+
   const handleSetGlobalTimer = (mode, hours = 0) => {
     const cleanHrs = mode === 'hours' ? Math.max(0.25, Math.min(720, Number(hours) || 2)) : 0;
     const label = mode === 'hours'
@@ -721,54 +818,6 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         timerHours: cleanHrs
       }
     }), label);
-  };
-
-  const handleSetAllVendorsTimer = (mode, hours = 0, includeTelemarketing = false) => {
-    const cleanHrs = mode === 'hours' ? Math.max(0.25, Math.min(720, Number(hours) || 2)) : 0;
-    const nextTimerMode = mode === 'hours' ? 'hours' : 'unlimited';
-    const label = nextTimerMode === 'hours'
-      ? `Temporizador de ${cleanHrs} hora(s) aplicado a todos los vendedores en Supabase.`
-      : 'Enlaces configurados como Ilimitados para TODOS en Supabase.';
-    return persistPriceConfigChange((prev) => {
-      const nextPerVendor = { ...(prev.perVendor || {}) };
-      availableVendors.forEach((v) => {
-        const k = getCanonicalPhoneKey(v.name);
-        if (!k) return;
-        const ex = nextPerVendor[k] || {};
-        nextPerVendor[k] = {
-          ...ex,
-          useCustom: Boolean(ex.useCustom),
-          excludedIds: Array.isArray(ex.excludedIds) ? ex.excludedIds : (prev.global?.excludedIds || []),
-          hideZeroPrice: ex.hideZeroPrice != null ? Boolean(ex.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
-          hideDisponibleCodes: ex.hideDisponibleCodes != null ? Boolean(ex.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
-          priceMode: ex.priceMode || 'inherit',
-          timerMode: nextTimerMode,
-          timerHours: cleanHrs
-        };
-      });
-      if (includeTelemarketing || nextTimerMode === 'unlimited') {
-        telemarketingTeam.forEach((tm) => {
-          const ex = nextPerVendor[tm.id] || nextPerVendor[`tm:${tm.id}`] || {};
-          nextPerVendor[tm.id] = {
-            ...ex,
-            useCustom: Boolean(ex.useCustom),
-            excludedIds: Array.isArray(ex.excludedIds) ? ex.excludedIds : (prev.global?.excludedIds || []),
-            hideZeroPrice: ex.hideZeroPrice != null ? Boolean(ex.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
-            hideDisponibleCodes: ex.hideDisponibleCodes != null ? Boolean(ex.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
-            priceMode: ex.priceMode || 'inherit',
-            timerMode: nextTimerMode,
-            timerHours: cleanHrs
-          };
-        });
-      }
-      return {
-        ...prev,
-        global: nextTimerMode === 'unlimited'
-          ? { ...(prev.global || {}), timerMode: 'unlimited', timerHours: 0 }
-          : (prev.global || {}),
-        perVendor: nextPerVendor
-      };
-    }, label);
   };
 
   const handleSetSingleVendorTimer = (targetKeyRaw, displayName, mode, hours = 0) => {
@@ -966,11 +1015,13 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   };
 
   const isWatermarkEnabled = visibilityConfig.global?.watermarkEnabled !== false;
+  const watermarkOpacity = normalizeWatermarkOpacity(visibilityConfig.global?.watermarkOpacity);
+  const watermarkOpacityPct = Math.round(watermarkOpacity * 100);
 
   const handleToggleWatermark = () => {
     const nextEnabled = !isWatermarkEnabled;
     const label = nextEnabled
-      ? '🛡️ Marca de agua centrada y bloqueo de descarga ACTIVADOS en toda la tienda.'
+      ? `🛡️ Marca de agua centrada (${watermarkOpacityPct}%) y bloqueo de descarga ACTIVADOS en toda la tienda.`
       : 'Marca de agua DESACTIVADA: las imágenes se muestran limpias en toda la tienda y enlaces.';
     return persistPriceConfigChange((prev) => ({
       ...prev,
@@ -979,6 +1030,38 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         watermarkEnabled: nextEnabled
       }
     }), label);
+  };
+
+  const handlePreviewWatermarkOpacity = (nextVal) => {
+    if (!canAdmin) return;
+    const clean = normalizeWatermarkOpacity(nextVal);
+    setVisibilityConfig((prev) => {
+      const nextCfg = {
+        ...prev,
+        global: {
+          ...(prev.global || {}),
+          watermarkEnabled: true,
+          watermarkOpacity: clean
+        }
+      };
+      latestVisibilityRef.current = nextCfg;
+      return nextCfg;
+    });
+  };
+
+  const handlePersistWatermarkOpacity = (nextVal) => {
+    if (!canAdmin) return;
+    const clean = normalizeWatermarkOpacity(nextVal);
+    const pct = Math.round(clean * 100);
+    const desc = pct <= 22 ? 'más clara' : (pct >= 50 ? 'más oscura' : 'intermedia');
+    return persistPriceConfigChange((prev) => ({
+      ...prev,
+      global: {
+        ...(prev.global || {}),
+        watermarkEnabled: true,
+        watermarkOpacity: clean
+      }
+    }), `Marca de agua ajustada al ${pct}% (${desc}) y sincronizada en toda la tienda.`);
   };
 
   const handleSaveVisibilityToCloud = async () => {
@@ -1724,7 +1807,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                         ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
                         : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600'
                   }`}
-                  title="Configurar temporizador de enlaces por vendedor (1h, 2h, 4h o Ilimitado), quemar enlaces y autorizar más tiempo"
+                  title="Configurar temporizador de enlaces por vendedor (- / + horas o Ilimitado), quemar enlaces y autorizar más tiempo"
                 >
                   <Clock size={13} />
                   <span>Temporizador</span>
@@ -1745,27 +1828,72 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               )}
 
               {canAdmin && (
-                <button
-                  type="button"
-                  disabled={savingVisibility}
-                  onClick={handleToggleWatermark}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm disabled:opacity-60 ${
-                    isWatermarkEnabled
-                      ? 'bg-blue-50 hover:bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-700'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'
-                  }`}
-                  title={isWatermarkEnabled
-                    ? 'Marca de agua centrada y protección antidescarga ACTIVADAS. Clic para quitarla.'
-                    : 'Marca de agua DESACTIVADA. Clic para activar la marca de agua con el logotipo.'}
-                >
-                  <ShieldCheck size={13} className={isWatermarkEnabled ? 'text-blue-700 dark:text-blue-300' : 'text-slate-400'} />
-                  <span>Marca de Agua</span>
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                    isWatermarkEnabled ? 'bg-blue-700 text-white' : 'bg-slate-400 text-white'
-                  }`}>
-                    {isWatermarkEnabled ? 'Activa' : 'Inactiva'}
-                  </span>
-                </button>
+                <div className="inline-flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={savingVisibility}
+                    onClick={handleToggleWatermark}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm disabled:opacity-60 ${
+                      isWatermarkEnabled
+                        ? 'bg-blue-50 hover:bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-700'
+                        : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'
+                    }`}
+                    title={isWatermarkEnabled
+                      ? `Marca de agua activada al ${watermarkOpacityPct}%. Clic para desactivarla.`
+                      : 'Marca de agua DESACTIVADA. Clic para activarla.'}
+                  >
+                    <ShieldCheck size={13} className={isWatermarkEnabled ? 'text-blue-700 dark:text-blue-300' : 'text-slate-400'} />
+                    <span>Marca de Agua</span>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                      isWatermarkEnabled ? 'bg-blue-700 text-white' : 'bg-slate-400 text-white'
+                    }`}>
+                      {isWatermarkEnabled ? `${watermarkOpacityPct}%` : 'Inactiva'}
+                    </span>
+                  </button>
+
+                  {isWatermarkEnabled && (
+                    <div
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-800 shadow-xs"
+                      title="Ajustar intensidad de la marca de agua: más clara (-) o más oscura (+)"
+                    >
+                      <button
+                        type="button"
+                        disabled={savingVisibility || watermarkOpacity <= 0.06}
+                        onClick={() => handlePersistWatermarkOpacity(watermarkOpacity - 0.08)}
+                        className="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                        title="Hacer marca de agua MÁS CLARA"
+                        aria-label="Hacer marca de agua más clara"
+                      >
+                        <Minus size={11} />
+                      </button>
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none">Clara</span>
+                      <input
+                        type="range"
+                        min={6}
+                        max={85}
+                        step={1}
+                        value={watermarkOpacityPct}
+                        onChange={(e) => handlePreviewWatermarkOpacity(Number(e.target.value) / 100)}
+                        onMouseUp={(e) => handlePersistWatermarkOpacity(Number(e.currentTarget.value) / 100)}
+                        onTouchEnd={(e) => handlePersistWatermarkOpacity(Number(e.currentTarget.value) / 100)}
+                        onKeyUp={(e) => handlePersistWatermarkOpacity(Number(e.currentTarget.value) / 100)}
+                        className="w-16 sm:w-20 h-1.5 accent-blue-700 cursor-pointer"
+                        aria-label="Intensidad de marca de agua"
+                      />
+                      <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 select-none">Oscura</span>
+                      <button
+                        type="button"
+                        disabled={savingVisibility || watermarkOpacity >= 0.85}
+                        onClick={() => handlePersistWatermarkOpacity(watermarkOpacity + 0.08)}
+                        className="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                        title="Hacer marca de agua MÁS OSCURA"
+                        aria-label="Hacer marca de agua más oscura"
+                      >
+                        <Plus size={11} />
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
 
               <button
@@ -2767,7 +2895,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                 ) : visibilityModalTab === 'timer' ? (
                   <>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      Elige a qué vendedores aplicarles <strong>temporizador en sus enlaces</strong> (1, 2, 4 o más horas, o <strong>Ilimitado</strong>). El conteo inicia <strong>cuando el cliente abre el link por primera vez</strong>; al vencerse se <strong>quema automáticamente</strong> para evitar que lo compartan con la competencia. Si un vendedor requiere más tiempo, aquí puedes autorizarle 1, 2, más horas o volverlo Ilimitado. <strong>Todo se guarda al instante en la base (Supabase).</strong>
+                      Marca los vendedores a quienes deseas aplicarles <strong>temporizador</strong> (usa <strong>Seleccionar todo</strong> / <strong>Deseleccionar</strong> o selecciona individualmente) e incrementa o reduce las horas con <strong>- / +</strong>, o déjalos como <strong>Ilimitado</strong>. El conteo inicia cuando el cliente abre el enlace y al vencer se quema automáticamente.
                     </p>
 
                     {(savingVisibility || priceAutoSaveFeedback) && (
@@ -2782,31 +2910,79 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       </div>
                     )}
 
-                    {/* ACCIONES RÁPIDAS MASIVAS */}
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-black text-slate-800 dark:text-slate-200">
-                        Acciones rápidas (Vendedores de Ruta):
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={savingVisibility}
-                          onClick={() => handleSetAllVendorsTimer('unlimited', 0, true)}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50"
-                        >
-                          ∞ Todos Ilimitado
-                        </button>
-                        {[1, 2, 4].map((h) => (
+                    {/* SELECCIÓN MÚLTIPLE Y APLICACIÓN MASIVA (- / + HORAS) SOLO ADMIN / SUPERVISOR */}
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
-                            key={h}
                             type="button"
-                            disabled={savingVisibility}
-                            onClick={() => handleSetAllVendorsTimer('hours', h, false)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer disabled:opacity-50"
+                            onClick={handleSelectAllTimerTargets}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 cursor-pointer dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-700"
                           >
-                            ⏱️ {h}h a todos
+                            <CheckSquare size={12} />
+                            <span>Seleccionar todo</span>
                           </button>
-                        ))}
+                          <button
+                            type="button"
+                            onClick={handleDeselectAllTimerTargets}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer dark:bg-slate-900 dark:text-slate-200 dark:border-slate-600"
+                          >
+                            <Square size={12} />
+                            <span>Deseleccionar</span>
+                          </button>
+                          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            ({selectedTimerVendorKeys.length} de {timerSelectableItems.length} marcados)
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => setBulkTimerHours((p) => stepHoursValue(p, -1))}
+                              className="px-2 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-black cursor-pointer"
+                              title="Disminuir horas"
+                            >
+                              <Minus size={12} />
+                            </button>
+                            <input
+                              type="number"
+                              min="0.5"
+                              max="720"
+                              step="0.5"
+                              value={bulkTimerHours}
+                              onChange={(e) => setBulkTimerHours(e.target.value)}
+                              className="w-12 py-1 text-center text-xs font-black bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                            />
+                            <span className="pr-1.5 text-[11px] font-bold text-slate-500">h</span>
+                            <button
+                              type="button"
+                              onClick={() => setBulkTimerHours((p) => stepHoursValue(p, 1))}
+                              className="px-2 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-black cursor-pointer border-l border-slate-200 dark:border-slate-700"
+                              title="Incrementar horas"
+                            >
+                              <Plus size={12} />
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={savingVisibility || selectedTimerVendorKeys.length === 0 || !(Number(bulkTimerHours) > 0)}
+                            onClick={() => handleApplyTimerToSelected('hours', Number(bulkTimerHours))}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-black bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-slate-950 cursor-pointer"
+                          >
+                            ⏱️ Aplicar a seleccionados
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={savingVisibility || selectedTimerVendorKeys.length === 0}
+                            onClick={() => handleApplyTimerToSelected('unlimited', 0)}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white cursor-pointer"
+                          >
+                            ∞ Hacer Ilimitados
+                          </button>
+                        </div>
                       </div>
                     </div>
 
@@ -2822,7 +2998,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                             : 'Ilimitado por defecto (no se quema salvo regla individual).'}
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           disabled={savingVisibility}
@@ -2835,21 +3011,42 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                         >
                           ∞ Ilimitado
                         </button>
-                        {[1, 2, 4].map((h) => (
+                        <div className="inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
                           <button
-                            key={h}
                             type="button"
-                            disabled={savingVisibility}
-                            onClick={() => handleSetGlobalTimer('hours', h)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
-                              visibilityConfig.global?.timerMode === 'hours' && Number(visibilityConfig.global?.timerHours) === h
-                                ? 'bg-amber-500 text-slate-950 border-amber-500'
-                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300'
-                            }`}
+                            onClick={() => setGlobalTimerDraftHours((p) => stepHoursValue(p, -1))}
+                            className="px-2 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            title="Menos horas"
                           >
-                            {h}h
+                            <Minus size={11} />
                           </button>
-                        ))}
+                          <input
+                            type="number"
+                            min="0.5"
+                            max="720"
+                            step="0.5"
+                            value={globalTimerDraftHours}
+                            onChange={(e) => setGlobalTimerDraftHours(e.target.value)}
+                            className="w-11 py-0.5 text-center text-[11px] font-black bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                          />
+                          <span className="pr-1 text-[10px] font-bold text-slate-500">h</span>
+                          <button
+                            type="button"
+                            onClick={() => setGlobalTimerDraftHours((p) => stepHoursValue(p, 1))}
+                            className="px-2 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-l border-slate-200 dark:border-slate-700"
+                            title="Más horas"
+                          >
+                            <Plus size={11} />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingVisibility || !(Number(globalTimerDraftHours) > 0)}
+                          onClick={() => handleSetGlobalTimer('hours', Number(globalTimerDraftHours))}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-black bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white cursor-pointer"
+                        >
+                          Aplicar
+                        </button>
                       </div>
                     </div>
 
@@ -2857,16 +3054,18 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-black text-slate-800 dark:text-slate-200">
-                          Temporizador por Vendedor ({availableVendors.length})
+                          Temporizador por Vendedor y Telemarketing ({availableVendors.length + telemarketingTeam.length})
                         </span>
-                        <span className="text-[11px] text-slate-500">Se sube directo a Supabase al elegir</span>
+                        <span className="text-[11px] text-slate-500">Usa - / + y presiona Aplicar para subir a Supabase</span>
                       </div>
                       <div className="space-y-1.5 max-h-56 overflow-y-auto p-1">
                         {availableVendors.map((v) => {
                           const vKey = getCanonicalPhoneKey(v.name);
+                          const selectKey = `v:${vKey}`;
+                          const isChecked = selectedTimerVendorKeys.includes(selectKey);
                           const resolved = resolveVisibilityForVendor(visibilityConfig, v.name);
                           const isTimed = resolved.timerHours > 0;
-                          const customVal = customHoursByVendor[vKey] ?? (isTimed ? String(resolved.timerHours) : '');
+                          const customVal = customHoursByVendor[vKey] ?? (isTimed ? String(resolved.timerHours) : '2');
                           return (
                             <div
                               key={v.name}
@@ -2876,14 +3075,22 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                                   : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
                               }`}
                             >
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-slate-900 dark:text-white">{v.name}</div>
-                                <div className={`text-[10px] font-bold ${isTimed ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-400'}`}>
-                                  {isTimed
-                                    ? `⏱️ Link dura ${resolved.timerHours} hora(s) al abrir y se quema`
-                                    : '∞ Link ilimitado (no caduca)'}
+                              <label className="flex items-center gap-2.5 min-w-0 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleSelectTimerTarget(selectKey)}
+                                  className="w-4 h-4 accent-indigo-700 rounded cursor-pointer shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-slate-900 dark:text-white">{v.name}</div>
+                                  <div className={`text-[10px] font-bold ${isTimed ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                                    {isTimed
+                                      ? `⏱️ Link dura ${resolved.timerHours} hora(s) al abrir y se quema`
+                                      : '∞ Link ilimitado (no caduca)'}
+                                  </div>
                                 </div>
-                              </div>
+                              </label>
                               <div className="flex flex-wrap items-center gap-1">
                                 <button
                                   type="button"
@@ -2895,53 +3102,56 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300'
                                   }`}
                                 >
-                                  Ilimitado
+                                  ∞ Ilimitado
                                 </button>
-                                {[1, 2, 4].map((h) => (
+                                <div className="inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
                                   <button
-                                    key={h}
                                     type="button"
-                                    disabled={savingVisibility}
-                                    onClick={() => handleSetSingleVendorTimer(v.name, v.name, 'hours', h)}
-                                    className={`px-2 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
-                                      isTimed && Number(resolved.timerHours) === h
-                                        ? 'bg-amber-500 text-slate-950 border-amber-500'
-                                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300'
-                                    }`}
+                                    onClick={() => setCustomHoursByVendor((p) => ({ ...p, [vKey]: stepHoursValue(customVal, -1) }))}
+                                    className="px-1.5 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                    title="Menos horas"
                                   >
-                                    {h}h
+                                    <Minus size={11} />
                                   </button>
-                                ))}
-                                <div className="inline-flex items-center gap-1">
                                   <input
                                     type="number"
                                     min="0.5"
                                     max="720"
                                     step="0.5"
-                                    placeholder="Hrs"
                                     value={customVal}
                                     onChange={(e) => setCustomHoursByVendor((p) => ({ ...p, [vKey]: e.target.value }))}
-                                    className="w-12 px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-white"
+                                    className="w-11 py-0.5 text-center text-[11px] font-black bg-transparent text-slate-800 dark:text-white focus:outline-none"
                                   />
+                                  <span className="pr-1 text-[10px] font-bold text-slate-500">h</span>
                                   <button
                                     type="button"
-                                    disabled={savingVisibility || !(Number(customVal) > 0)}
-                                    onClick={() => handleSetSingleVendorTimer(v.name, v.name, 'hours', Number(customVal))}
-                                    className="px-2 py-1 rounded-lg text-[10px] font-black bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white cursor-pointer"
+                                    onClick={() => setCustomHoursByVendor((p) => ({ ...p, [vKey]: stepHoursValue(customVal, 1) }))}
+                                    className="px-1.5 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-l border-slate-200 dark:border-slate-700"
+                                    title="Más horas"
                                   >
-                                    Fijar
+                                    <Plus size={11} />
                                   </button>
                                 </div>
+                                <button
+                                  type="button"
+                                  disabled={savingVisibility || !(Number(customVal) > 0)}
+                                  onClick={() => handleSetSingleVendorTimer(v.name, v.name, 'hours', Number(customVal))}
+                                  className="px-2 py-1 rounded-lg text-[10px] font-black bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white cursor-pointer"
+                                >
+                                  Aplicar
+                                </button>
                               </div>
                             </div>
                           );
                         })}
 
                         {telemarketingTeam.map((tm) => {
+                          const selectKey = `tm:${tm.id}`;
+                          const isChecked = selectedTimerVendorKeys.includes(selectKey);
                           const resolved = resolveVisibilityForVendor(visibilityConfig, { id: tm.id, name: tm.name, type: 'telemarketing' });
                           const isTimed = resolved.timerHours > 0;
                           const tmKey = tm.id;
-                          const customVal = customHoursByVendor[tmKey] ?? (isTimed ? String(resolved.timerHours) : '');
+                          const customVal = customHoursByVendor[tmKey] ?? (isTimed ? String(resolved.timerHours) : '2');
                           return (
                             <div
                               key={tm.id}
@@ -2951,12 +3161,20 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                                   : 'bg-cyan-50/50 dark:bg-cyan-950/20 border-cyan-200 dark:border-cyan-800'
                               }`}
                             >
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-slate-900 dark:text-white">🎧 {tm.name} (Telemarketing)</div>
-                                <div className={`text-[10px] font-bold ${isTimed ? 'text-amber-800 dark:text-amber-300' : 'text-cyan-800 dark:text-cyan-300'}`}>
-                                  {isTimed ? `⏱️ Link dura ${resolved.timerHours} hora(s)` : '∞ Enlace fijo Ilimitado'}
+                              <label className="flex items-center gap-2.5 min-w-0 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleSelectTimerTarget(selectKey)}
+                                  className="w-4 h-4 accent-indigo-700 rounded cursor-pointer shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-slate-900 dark:text-white">🎧 {tm.name} (Telemarketing)</div>
+                                  <div className={`text-[10px] font-bold ${isTimed ? 'text-amber-800 dark:text-amber-300' : 'text-cyan-800 dark:text-cyan-300'}`}>
+                                    {isTimed ? `⏱️ Link dura ${resolved.timerHours} hora(s)` : '∞ Enlace fijo Ilimitado'}
+                                  </div>
                                 </div>
-                              </div>
+                              </label>
                               <div className="flex flex-wrap items-center gap-1">
                                 <button
                                   type="button"
@@ -2968,43 +3186,44 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300'
                                   }`}
                                 >
-                                  Ilimitado
+                                  ∞ Ilimitado
                                 </button>
-                                {[1, 2, 4].map((h) => (
+                                <div className="inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
                                   <button
-                                    key={h}
                                     type="button"
-                                    disabled={savingVisibility}
-                                    onClick={() => handleSetSingleVendorTimer(`tm:${tm.id}`, tm.name, 'hours', h)}
-                                    className={`px-2 py-1 rounded-lg text-[11px] font-black border cursor-pointer ${
-                                      isTimed && Number(resolved.timerHours) === h
-                                        ? 'bg-amber-500 text-slate-950 border-amber-500'
-                                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300'
-                                    }`}
+                                    onClick={() => setCustomHoursByVendor((p) => ({ ...p, [tmKey]: stepHoursValue(customVal, -1) }))}
+                                    className="px-1.5 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                    title="Menos horas"
                                   >
-                                    {h}h
+                                    <Minus size={11} />
                                   </button>
-                                ))}
-                                <div className="inline-flex items-center gap-1">
                                   <input
                                     type="number"
                                     min="0.5"
                                     max="720"
                                     step="0.5"
-                                    placeholder="Hrs"
                                     value={customVal}
                                     onChange={(e) => setCustomHoursByVendor((p) => ({ ...p, [tmKey]: e.target.value }))}
-                                    className="w-12 px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-white"
+                                    className="w-11 py-0.5 text-center text-[11px] font-black bg-transparent text-slate-800 dark:text-white focus:outline-none"
                                   />
+                                  <span className="pr-1 text-[10px] font-bold text-slate-500">h</span>
                                   <button
                                     type="button"
-                                    disabled={savingVisibility || !(Number(customVal) > 0)}
-                                    onClick={() => handleSetSingleVendorTimer(`tm:${tm.id}`, tm.name, 'hours', Number(customVal))}
-                                    className="px-2 py-1 rounded-lg text-[10px] font-black bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white cursor-pointer"
+                                    onClick={() => setCustomHoursByVendor((p) => ({ ...p, [tmKey]: stepHoursValue(customVal, 1) }))}
+                                    className="px-1.5 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-l border-slate-200 dark:border-slate-700"
+                                    title="Más horas"
                                   >
-                                    Fijar
+                                    <Plus size={11} />
                                   </button>
                                 </div>
+                                <button
+                                  type="button"
+                                  disabled={savingVisibility || !(Number(customVal) > 0)}
+                                  onClick={() => handleSetSingleVendorTimer(`tm:${tm.id}`, tm.name, 'hours', Number(customVal))}
+                                  className="px-2 py-1 rounded-lg text-[10px] font-black bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white cursor-pointer"
+                                >
+                                  Aplicar
+                                </button>
                               </div>
                             </div>
                           );
@@ -3116,19 +3335,16 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                                   </div>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-1">
-                                  {[1, 2, 4].map((h) => (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <div className="inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
                                     <button
-                                      key={h}
                                       type="button"
-                                      disabled={isBusy}
-                                      onClick={() => handleExtendLink(link, { addHours: h })}
-                                      className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[10px] font-black cursor-pointer"
+                                      onClick={() => setCustomExtendHoursByLink((p) => ({ ...p, [link.token]: stepHoursValue(customExtVal, -1) }))}
+                                      className="px-1.5 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                      title="Menos horas"
                                     >
-                                      +{h}h
+                                      <Minus size={10} />
                                     </button>
-                                  ))}
-                                  <div className="inline-flex items-center gap-1">
                                     <input
                                       type="number"
                                       min="0.5"
@@ -3136,17 +3352,26 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                                       step="0.5"
                                       value={customExtVal}
                                       onChange={(e) => setCustomExtendHoursByLink((p) => ({ ...p, [link.token]: e.target.value }))}
-                                      className="w-11 px-1 py-0.5 text-[10px] font-bold rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                                      className="w-11 py-0.5 text-center text-[10px] font-black bg-transparent text-slate-900 dark:text-white focus:outline-none"
                                     />
+                                    <span className="pr-1 text-[10px] font-bold text-slate-500">h</span>
                                     <button
                                       type="button"
-                                      disabled={isBusy || !(Number(customExtVal) > 0)}
-                                      onClick={() => handleExtendLink(link, { addHours: Number(customExtVal) })}
-                                      className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-[10px] font-black cursor-pointer"
+                                      onClick={() => setCustomExtendHoursByLink((p) => ({ ...p, [link.token]: stepHoursValue(customExtVal, 1) }))}
+                                      className="px-1.5 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-l border-slate-200 dark:border-slate-700"
+                                      title="Más horas"
                                     >
-                                      Autorizar
+                                      <Plus size={10} />
                                     </button>
                                   </div>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy || !(Number(customExtVal) > 0)}
+                                    onClick={() => handleExtendLink(link, { addHours: Number(customExtVal) })}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[10px] font-black cursor-pointer"
+                                  >
+                                    Autorizar +{customExtVal}h
+                                  </button>
                                   <button
                                     type="button"
                                     disabled={isBusy}
@@ -3277,16 +3502,18 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       <button
                         type="button"
                         onClick={() => applyDraftVisibilityRule([], editHideZeroPrice, editHideDisponibleCodes, true)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-indigo-800 border border-slate-300 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 cursor-pointer"
                       >
-                        Marcar todos
+                        <CheckSquare size={12} />
+                        <span>Seleccionar todo</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => applyDraftVisibilityRule(allLabIds, editHideZeroPrice, editHideDisponibleCodes, true)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer"
                       >
-                        Desmarcar todos
+                        <Square size={12} />
+                        <span>Deseleccionar</span>
                       </button>
                       <button
                         type="button"
@@ -3700,17 +3927,34 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                             </div>
                           ) : (
                             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                              <select
-                                value={reqHrs}
-                                onChange={(e) => setVendorRequestHours((p) => ({ ...p, [link.token]: e.target.value }))}
-                                className="px-2 py-1 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
-                              >
-                                <option value="1">+1 hora</option>
-                                <option value="2">+2 horas</option>
-                                <option value="4">+4 horas</option>
-                                <option value="8">+8 horas</option>
-                                <option value="24">+24 horas</option>
-                              </select>
+                              <div className="inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
+                                <button
+                                  type="button"
+                                  onClick={() => setVendorRequestHours((p) => ({ ...p, [link.token]: stepHoursValue(reqHrs, -1) }))}
+                                  className="px-2 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                  title="Menos horas"
+                                >
+                                  <Minus size={11} />
+                                </button>
+                                <input
+                                  type="number"
+                                  min="0.5"
+                                  max="720"
+                                  step="0.5"
+                                  value={reqHrs}
+                                  onChange={(e) => setVendorRequestHours((p) => ({ ...p, [link.token]: e.target.value }))}
+                                  className="w-12 py-1 text-center text-xs font-black bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                                />
+                                <span className="pr-1.5 text-[11px] font-bold text-slate-500">h</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setVendorRequestHours((p) => ({ ...p, [link.token]: stepHoursValue(reqHrs, 1) }))}
+                                  className="px-2 py-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-l border-slate-200 dark:border-slate-700"
+                                  title="Más horas"
+                                >
+                                  <Plus size={11} />
+                                </button>
+                              </div>
                               <input
                                 type="text"
                                 placeholder="Motivo / Cliente (opcional)"
@@ -3720,7 +3964,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                               />
                               <button
                                 type="button"
-                                disabled={isBusy}
+                                disabled={isBusy || !(Number(reqHrs) > 0)}
                                 onClick={() => handleVendorRequestMoreTime(link, Number(reqHrs), reqNote)}
                                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50"
                               >

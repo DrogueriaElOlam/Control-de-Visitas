@@ -2280,8 +2280,8 @@
                         Desmarca los laboratorios que <strong>no</strong> deseas mostrar al cliente (ej. <em>DISPONIBLE</em> o <em>ESPECIALES</em>). Quedarán completamente ocultos del catálogo y del buscador.
                     </p>
                     <div class="share-labs-actions">
-                        <button id="btnShareLabsAll" type="button"><i class="fa fa-check-square-o"></i> Todos</button>
-                        <button id="btnShareLabsNone" type="button"><i class="fa fa-square-o"></i> Ninguno</button>
+                        <button id="btnShareLabsAll" type="button"><i class="fa fa-check-square-o"></i> Seleccionar todo</button>
+                        <button id="btnShareLabsNone" type="button"><i class="fa fa-square-o"></i> Deseleccionar</button>
                         <button id="btnShareLabsClean" type="button" class="quick-hide"><i class="fa fa-eye-slash"></i> Ocultar Disponible y Especiales</button>
                     </div>
                     <input id="shareLabsSearch" class="share-labs-search" type="text" placeholder="Buscar laboratorio para marcar o desmarcar..." autocomplete="off">
@@ -2568,6 +2568,12 @@
             /* ================= SHARED CATALOG LAB FILTER SCOPE ================= */
             var STORAGE_SHARE_LABS_PREF = 'olam_tienda_share_labs_pref_v1';
             var STORAGE_WATERMARK_PREF_KEY = 'olam_tienda_watermark_cache_v1';
+            var STORAGE_WATERMARK_OPACITY_KEY = 'olam_tienda_watermark_opacity_v1';
+            function normalizeWatermarkOpacity(val) {
+                var num = Number(val);
+                if (!isFinite(num)) return 0.26;
+                return Math.min(0.85, Math.max(0.06, Math.round(num * 100) / 100));
+            }
             function getCachedWatermarkEnabled() {
                 try {
                     var raw = localStorage.getItem(STORAGE_WATERMARK_PREF_KEY);
@@ -2575,6 +2581,15 @@
                     return true;
                 } catch (e) {
                     return true;
+                }
+            }
+            function getCachedWatermarkOpacity() {
+                try {
+                    var raw = localStorage.getItem(STORAGE_WATERMARK_OPACITY_KEY);
+                    if (raw == null || raw === '') return 0.26;
+                    return normalizeWatermarkOpacity(raw);
+                } catch (e) {
+                    return 0.26;
                 }
             }
             function setCachedWatermarkEnabled(enabled) {
@@ -2585,6 +2600,13 @@
                     document.body.classList.toggle('wm-protected', !!enabled);
                 } catch (e2) {}
             }
+            function setCachedWatermarkOpacity(opacityVal) {
+                var cleanOp = normalizeWatermarkOpacity(opacityVal);
+                try {
+                    localStorage.setItem(STORAGE_WATERMARK_OPACITY_KEY, String(cleanOp));
+                } catch (e) {}
+                return cleanOp;
+            }
             var sharedScope = {
                 active: false,
                 includeSet: null,
@@ -2592,10 +2614,14 @@
                 hideZeroPrice: false,
                 hideDisponibleCodes: false,
                 hidePrices: false,
-                watermarkEnabled: getCachedWatermarkEnabled()
+                watermarkEnabled: getCachedWatermarkEnabled(),
+                watermarkOpacity: getCachedWatermarkOpacity()
             };
             function isWatermarkEnabled() {
                 return sharedScope.watermarkEnabled !== false;
+            }
+            function getWatermarkOpacity() {
+                return normalizeWatermarkOpacity(sharedScope.watermarkOpacity);
             }
             var shareSelection = {
                 excludedSet: new Set(),
@@ -2634,6 +2660,9 @@
                 var preservedWm = (sharedScope && typeof sharedScope.watermarkEnabled === 'boolean')
                     ? sharedScope.watermarkEnabled
                     : getCachedWatermarkEnabled();
+                var preservedWmOp = (sharedScope && sharedScope.watermarkOpacity != null)
+                    ? normalizeWatermarkOpacity(sharedScope.watermarkOpacity)
+                    : getCachedWatermarkOpacity();
                 sharedScope = {
                     active: false,
                     includeSet: null,
@@ -2641,7 +2670,8 @@
                     hideZeroPrice: false,
                     hideDisponibleCodes: false,
                     hidePrices: false,
-                    watermarkEnabled: preservedWm
+                    watermarkEnabled: preservedWm,
+                    watermarkOpacity: preservedWmOp
                 };
                 try {
                     document.body.classList.toggle('wm-protected', !!preservedWm);
@@ -2904,7 +2934,7 @@
                             var wmX = (cw - wmW) / 2;
                             var wmY = (ch - wmH) / 2;
                             ctx.save();
-                            ctx.globalAlpha = 0.26;
+                            ctx.globalAlpha = getWatermarkOpacity();
                             ctx.drawImage(wmImg, wmX, wmY, wmW, wmH);
                             ctx.restore();
                         }
@@ -2925,6 +2955,28 @@
                     }
                 };
                 prodImg.src = src;
+            }
+
+            function redrawAllWatermarkCanvases() {
+                var grid = $('productGrid');
+                if (grid) {
+                    var canvases = grid.querySelectorAll('canvas.wm-product-canvas');
+                    Array.prototype.forEach.call(canvases, function (cv) {
+                        if (wmCanvasObserver) {
+                            try { wmCanvasObserver.unobserve(cv); } catch (e0) {}
+                        }
+                        delete cv.dataset.wmDone;
+                        delete cv.dataset.wmQueued;
+                    });
+                    if (isWatermarkEnabled()) {
+                        ensureWatermarkLogoLoaded(function () {
+                            observeWatermarkCanvases(grid);
+                        });
+                    }
+                }
+                if ($('modDetail') && $('modDetail').classList.contains('open') && currentDetailKey) {
+                    openProductDetail(currentDetailKey);
+                }
             }
 
             function observeWatermarkCanvases(rootEl) {
@@ -3589,16 +3641,96 @@
                 return null;
             }
 
-            /* ================= CART (ORIGINAL FORMAT PRESERVED) ================= */
+            /* ================= CART (MULTI-PRODUCT & QUOTA-SAFE) ================= */
+            var memoryCartState = null;
+
+            function findCartItemIndex(list, itm) {
+                if (!Array.isArray(list) || !itm) return -1;
+                var kTarget = itm.k != null ? String(itm.k).trim() : '';
+                var iTarget = itm.i != null ? String(itm.i).trim() : '';
+                for (var idx = 0; idx < list.length; idx++) {
+                    var cur = list[idx];
+                    if (!cur) continue;
+                    var ck = cur.k != null ? String(cur.k).trim() : '';
+                    if (kTarget && ck && ck === kTarget) return idx;
+                }
+                if (iTarget) {
+                    for (var idx2 = 0; idx2 < list.length; idx2++) {
+                        var cur2 = list[idx2];
+                        if (!cur2) continue;
+                        var ci = cur2.i != null ? String(cur2.i).trim() : '';
+                        if (ci && ci === iTarget) return idx2;
+                    }
+                }
+                return -1;
+            }
+
+            function normalizeCartState(rawCart) {
+                var list = (rawCart && Array.isArray(rawCart.itms)) ? rawCart.itms : [];
+                var clean = [];
+                for (var i = 0; i < list.length; i++) {
+                    var it = list[i];
+                    if (!it || typeof it !== 'object') continue;
+                    var q = Math.floor(Number(it.q) || 0);
+                    if (q <= 0) continue;
+                    var kStr = it.k != null ? String(it.k).trim() : '';
+                    var iStr = it.i != null ? String(it.i).trim() : '';
+                    if (!kStr && !iStr) continue;
+                    var existingIdx = findCartItemIndex(clean, it);
+                    var compact = {
+                        c: it.c,
+                        d: it.d,
+                        i: iStr || kStr,
+                        k: kStr || iStr,
+                        l: it.l,
+                        p: it.p,
+                        u: it.u,
+                        v: Number(it.v) || 0,
+                        q: q
+                    };
+                    if (existingIdx >= 0) {
+                        clean[existingIdx] = compact;
+                    } else {
+                        clean.push(compact);
+                    }
+                }
+                return { itms: clean };
+            }
+
+            function pruneShopLogsForStorageQuota() {
+                var logKeys = ['olam_tienda_views_log_v1', 'olam_tienda_orders_history_v1'];
+                logKeys.forEach(function (lk) {
+                    try {
+                        var raw = localStorage.getItem(lk);
+                        if (!raw) return;
+                        var arr = JSON.parse(raw);
+                        if (Array.isArray(arr) && arr.length > 15) {
+                            arr.length = 15;
+                            localStorage.setItem(lk, JSON.stringify(arr));
+                        }
+                    } catch (ePrune) {
+                        try { localStorage.removeItem(lk); } catch (eRm) {}
+                    }
+                });
+            }
+
             function getCart() {
+                if (memoryCartState && Array.isArray(memoryCartState.itms)) {
+                    return memoryCartState;
+                }
+                var parsed = null;
                 try {
                     var raw = localStorage.getItem(STORAGE_CART_KEY);
-                    var parsed = raw ? JSON.parse(raw) : {};
-                    if (!Array.isArray(parsed.itms)) parsed.itms = [];
-                    return parsed;
-                } catch (e) {
-                    return { itms: [] };
+                    if (raw) parsed = JSON.parse(raw);
+                } catch (e) {}
+                if (!parsed) {
+                    try {
+                        var rawSess = sessionStorage.getItem(STORAGE_CART_KEY);
+                        if (rawSess) parsed = JSON.parse(rawSess);
+                    } catch (e2) {}
                 }
+                memoryCartState = normalizeCartState(parsed || {});
+                return memoryCartState;
             }
 
             function getCartQtyMap(cartObj) {
@@ -3607,8 +3739,10 @@
                 (cart.itms || []).forEach(function (it) {
                     var qty = Number(it.q) || 0;
                     if (qty > 0) {
-                        if (it.k != null) map[String(it.k)] = qty;
-                        if (it.i != null) map[String(it.i)] = qty;
+                        var kKey = it.k != null ? String(it.k).trim() : '';
+                        var iKey = it.i != null ? String(it.i).trim() : '';
+                        if (kKey) map[kKey] = qty;
+                        if (iKey && iKey !== kKey) map[iKey] = qty;
                     }
                 });
                 return map;
@@ -3620,8 +3754,8 @@
                 var qtyMap = getCartQtyMap(cartObj);
                 var steppers = grid.querySelectorAll('[data-card-stepper]');
                 steppers.forEach(function (stepper) {
-                    var key = String(stepper.dataset.cardStepper || '');
-                    var qty = qtyMap[key] || 0;
+                    var key = String(stepper.dataset.cardStepper || '').trim();
+                    var qty = (key && qtyMap[key] != null) ? qtyMap[key] : 0;
                     var hasQty = qty > 0;
                     stepper.classList.toggle('has-qty', hasQty);
                     var card = stepper.closest('.card');
@@ -3634,30 +3768,36 @@
             }
 
             function saveCart(cart) {
-                try { localStorage.setItem(STORAGE_CART_KEY, JSON.stringify(cart)); } catch (e) {}
-                updateCartBadge();
-                syncAllCardSteppersFromCart(cart);
+                var normalized = normalizeCartState(cart);
+                memoryCartState = normalized;
+                var serialized = JSON.stringify(normalized);
+                try { sessionStorage.setItem(STORAGE_CART_KEY, serialized); } catch (eSess) {}
+                try {
+                    localStorage.setItem(STORAGE_CART_KEY, serialized);
+                } catch (eLocal) {
+                    try {
+                        pruneShopLogsForStorageQuota();
+                        localStorage.setItem(STORAGE_CART_KEY, serialized);
+                    } catch (eRetry) {}
+                }
+                updateCartBadge(normalized);
+                syncAllCardSteppersFromCart(normalized);
             }
 
-            function updateCartBadge() {
-                var cart = getCart();
+            function updateCartBadge(cartObj) {
+                var cart = cartObj || getCart();
                 var badge = $('cartBadge');
-                var count = cart.itms.length;
+                var count = (cart && Array.isArray(cart.itms)) ? cart.itms.length : 0;
                 badge.textContent = String(count);
                 badge.style.display = count > 0 ? 'flex' : 'none';
             }
 
             function setCartItemQuantity(itm, newQty) {
+                if (!itm) return 0;
                 var qty = Math.floor(Number(newQty) || 0);
                 if (qty < 0) qty = 0;
                 var cart = getCart();
-                var idx = -1;
-                for (var i = 0; i < cart.itms.length; i++) {
-                    if (String(cart.itms[i].k) === String(itm.k) || String(cart.itms[i].i) === String(itm.i)) {
-                        idx = i;
-                        break;
-                    }
-                }
+                var idx = findCartItemIndex(cart.itms, itm);
                 if (qty === 0) {
                     if (idx >= 0) {
                         cart.itms.splice(idx, 1);
@@ -3673,8 +3813,11 @@
             }
 
             function adjustCartItemQuantity(itm, delta) {
+                if (!itm) return 0;
                 var qtyMap = getCartQtyMap();
-                var cur = qtyMap[String(itm.k)] || qtyMap[String(itm.i)] || 0;
+                var kKey = itm.k != null ? String(itm.k).trim() : '';
+                var iKey = itm.i != null ? String(itm.i).trim() : '';
+                var cur = (kKey && qtyMap[kKey] != null) ? qtyMap[kKey] : ((iKey && qtyMap[iKey] != null) ? qtyMap[iKey] : 0);
                 return setCartItemQuantity(itm, cur + delta);
             }
 
@@ -4934,13 +5077,15 @@
                 return canUseAdminButton() && !sharedScope.active;
             }
 
-            function applyEnforcedVisibility(excludedIds, hideZeroPrice, hideDisponibleCodes, hidePrices, watermarkEnabled) {
+            function applyEnforcedVisibility(excludedIds, hideZeroPrice, hideDisponibleCodes, hidePrices, watermarkEnabled, watermarkOpacity) {
                 var cleanEx = Array.isArray(excludedIds)
                     ? excludedIds.map(function (id) { return String(id).trim(); }).filter(Boolean)
                     : [];
                 var hasFilter = cleanEx.length > 0 || !!hideZeroPrice || !!hideDisponibleCodes || !!hidePrices;
                 var nextWm = (typeof watermarkEnabled === 'boolean') ? watermarkEnabled : isWatermarkEnabled();
+                var nextWmOp = (watermarkOpacity != null) ? normalizeWatermarkOpacity(watermarkOpacity) : getWatermarkOpacity();
                 setCachedWatermarkEnabled(nextWm);
+                setCachedWatermarkOpacity(nextWmOp);
                 if (nextWm) ensureWatermarkLogoLoaded();
 
                 sharedScope = {
@@ -4950,7 +5095,8 @@
                     hideZeroPrice: !!hideZeroPrice,
                     hideDisponibleCodes: !!hideDisponibleCodes,
                     hidePrices: !!hidePrices,
-                    watermarkEnabled: nextWm
+                    watermarkEnabled: nextWm,
+                    watermarkOpacity: nextWmOp
                 };
                 shareSelection.excludedSet = new Set(cleanEx);
                 shareSelection.hideZeroPrice = !!hideZeroPrice;
@@ -5514,12 +5660,16 @@
                         var nextHidePrices = cloudHidePrices;
 
                         var nextWm = (cfg && cfg.global && cfg.global.watermarkEnabled === false) ? false : true;
+                        var nextWmOp = normalizeWatermarkOpacity(cfg && cfg.global ? cfg.global.watermarkOpacity : undefined);
                         setCachedWatermarkEnabled(nextWm);
+                        setCachedWatermarkOpacity(nextWmOp);
                         if (nextWm) ensureWatermarkLogoLoaded();
 
+                        var wmOpChanged = Math.abs(getWatermarkOpacity() - nextWmOp) > 0.005;
                         var changed = (sharedScope.hidePrices !== nextHidePrices) || (sharedScope.watermarkEnabled !== nextWm);
                         sharedScope.hidePrices = nextHidePrices;
                         sharedScope.watermarkEnabled = nextWm;
+                        sharedScope.watermarkOpacity = nextWmOp;
 
                         if (cloudEx.length > 0) {
                             if (sharedScope.includeSet) {
@@ -5535,7 +5685,10 @@
 
                         sharedScope.active = !!(sharedScope.includeSet || (sharedScope.excludeSet && sharedScope.excludeSet.size > 0) || sharedScope.hideZeroPrice || sharedScope.hideDisponibleCodes || sharedScope.hidePrices);
 
-                        if (!changed) return;
+                        if (!changed) {
+                            if (wmOpChanged && nextWm) redrawAllWatermarkCanvases();
+                            return;
+                        }
                         loadShareSelectionPrefs();
                         syncSortOptionsForPriceVisibility();
                         populateCategorySelects();
@@ -6205,12 +6358,12 @@
                         path: window.location.pathname + (window.location.search || '')
                     };
 
-                    // Guardar respaldo local
+                    // Guardar respaldo local (acotado para no agotar la cuota del navegador en PC)
                     try {
                         var localList = JSON.parse(localStorage.getItem('olam_tienda_views_log_v1') || '[]');
                         if (!Array.isArray(localList)) localList = [];
                         localList.unshift(logEntry);
-                        if (localList.length > 500) localList.length = 500;
+                        if (localList.length > 80) localList.length = 80;
                         localStorage.setItem('olam_tienda_views_log_v1', JSON.stringify(localList));
                     } catch (e) {}
 
@@ -6297,12 +6450,12 @@
                         status: 'Pendiente'
                     };
 
-                    // 1. Guardar respaldo instantáneo en localStorage
+                    // 1. Guardar respaldo instantáneo en localStorage (acotado)
                     try {
                         var localOrders = JSON.parse(localStorage.getItem('olam_tienda_orders_history_v1') || '[]');
                         if (!Array.isArray(localOrders)) localOrders = [];
                         localOrders.unshift(orderRecord);
-                        if (localOrders.length > 500) localOrders.length = 500;
+                        if (localOrders.length > 80) localOrders.length = 80;
                         localStorage.setItem('olam_tienda_orders_history_v1', JSON.stringify(localOrders));
                     } catch (e) {}
 
@@ -6466,11 +6619,23 @@
                         : ((msg.enforcedVisibility && typeof msg.enforcedVisibility.watermarkEnabled === 'boolean')
                             ? msg.enforcedVisibility.watermarkEnabled
                             : null);
+                    var incomingWmOp = (msg.watermarkOpacity != null)
+                        ? normalizeWatermarkOpacity(msg.watermarkOpacity)
+                        : ((msg.enforcedVisibility && msg.enforcedVisibility.watermarkOpacity != null)
+                            ? normalizeWatermarkOpacity(msg.enforcedVisibility.watermarkOpacity)
+                            : ((msg.shareFilterPrefs && msg.shareFilterPrefs.watermarkOpacity != null)
+                                ? normalizeWatermarkOpacity(msg.shareFilterPrefs.watermarkOpacity)
+                                : null));
                     var wmAuthChanged = (incomingWmAuth !== null && sharedScope.watermarkEnabled !== incomingWmAuth);
+                    var wmOpChanged = (incomingWmOp !== null && Math.abs(getWatermarkOpacity() - incomingWmOp) > 0.005);
                     if (incomingWmAuth !== null) {
                         sharedScope.watermarkEnabled = incomingWmAuth;
                         setCachedWatermarkEnabled(incomingWmAuth);
                         if (incomingWmAuth) ensureWatermarkLogoLoaded();
+                    }
+                    if (incomingWmOp !== null) {
+                        sharedScope.watermarkOpacity = incomingWmOp;
+                        setCachedWatermarkOpacity(incomingWmOp);
                     }
 
                     if (!hostAuthContext.allowAdmin && msg.enforcedVisibility) {
@@ -6479,7 +6644,8 @@
                             Boolean(msg.enforcedVisibility.hideZeroPrice),
                             Boolean(msg.enforcedVisibility.hideDisponibleCodes),
                             Boolean(msg.enforcedVisibility.hidePrices),
-                            incomingWmAuth !== null ? incomingWmAuth : undefined
+                            incomingWmAuth !== null ? incomingWmAuth : undefined,
+                            incomingWmOp !== null ? incomingWmOp : undefined
                         );
                     } else if (hostAuthContext.allowAdmin && msg.shareFilterPrefs) {
                         // Para Admin/Supervisor: mantener su vista administrativa completa pero sincronizar la preferencia del enlace a compartir
@@ -6511,12 +6677,16 @@
                             if ($('modCart') && $('modCart').classList.contains('open')) {
                                 renderCartModal();
                             }
+                        } else if (wmOpChanged && isWatermarkEnabled()) {
+                            redrawAllWatermarkCanvases();
                         }
                     } else if (wmAuthChanged) {
                         renderCatalog();
                         if ($('modDetail') && $('modDetail').classList.contains('open') && currentDetailKey) {
                             openProductDetail(currentDetailKey);
                         }
+                    } else if (wmOpChanged && isWatermarkEnabled()) {
+                        redrawAllWatermarkCanvases();
                     }
                     syncAdminButtonVisibility();
                     applyStoreBranding();
@@ -6628,6 +6798,25 @@
                     if (isNaN(num) || num < 0) num = 0;
                     setCartItemQuantity(found.item, num);
                     inp.value = String(num);
+                });
+
+                $('productGrid').addEventListener('wheel', function (ev) {
+                    var inp = ev.target.closest('[data-card-qty-input]');
+                    if (inp && document.activeElement === inp) {
+                        ev.preventDefault();
+                    }
+                }, { passive: false });
+
+                window.addEventListener('storage', function (ev) {
+                    if (ev && ev.key === STORAGE_CART_KEY) {
+                        try {
+                            memoryCartState = normalizeCartState(ev.newValue ? JSON.parse(ev.newValue) : { itms: [] });
+                        } catch (eSt) {
+                            memoryCartState = { itms: [] };
+                        }
+                        updateCartBadge(memoryCartState);
+                        syncAllCardSteppersFromCart(memoryCartState);
+                    }
                 });
 
                 // Bloqueo antidescarga (clic derecho y arrastre) sobre imágenes protegidas
