@@ -4409,8 +4409,106 @@
             }
 
             /* ================= PRODUCT EDITOR & IMAGE ACTIONS ================= */
-            function openModal(id) { $(id).classList.add('open'); }
-            function closeModal(id) { $(id).classList.remove('open'); }
+            var STORAGE_TIENDA_UI_STATE_KEY = 'olam_tienda_ui_recovery_v1';
+            var tiendaUiRestoredDone = false;
+
+            function getTiendaOpenModalRecoveryInfo() {
+                var openModalId = '';
+                ['modCart', 'modDetail', 'modShare', 'modProduct'].forEach(function (id) {
+                    var el = $(id);
+                    if (el && el.classList.contains('open')) openModalId = id;
+                });
+                return {
+                    openModalId: openModalId,
+                    openDetailKey: openModalId === 'modDetail' ? String(currentDetailKey || '') : ''
+                };
+            }
+
+            function saveTiendaUiRecoveryState() {
+                try {
+                    if ($('linkGateOverlay') && $('linkGateOverlay').classList.contains('open')) return;
+                    var modInfo = getTiendaOpenModalRecoveryInfo();
+                    var payload = {
+                        search: state.search || '',
+                        category: state.category || '',
+                        sort: state.sort || 'alpha-asc',
+                        imgFilter: canUseAdminButton() ? (state.imgFilter || 'all') : 'all',
+                        scrollY: window.scrollY || 0,
+                        openModalId: modInfo.openModalId,
+                        openDetailKey: modInfo.openDetailKey,
+                        updatedAt: Date.now()
+                    };
+                    var serialized = JSON.stringify(payload);
+                    try { sessionStorage.setItem(STORAGE_TIENDA_UI_STATE_KEY, serialized); } catch (e0) {}
+                    try { localStorage.setItem(STORAGE_TIENDA_UI_STATE_KEY, serialized); } catch (e1) {}
+                } catch (e) {}
+            }
+
+            function loadTiendaUiRecoveryState() {
+                try {
+                    var raw = localStorage.getItem(STORAGE_TIENDA_UI_STATE_KEY) || sessionStorage.getItem(STORAGE_TIENDA_UI_STATE_KEY);
+                    if (!raw) return null;
+                    var parsed = JSON.parse(raw);
+                    return (parsed && typeof parsed === 'object') ? parsed : null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            function restoreTiendaUiRecoveryState() {
+                if (tiendaUiRestoredDone) return;
+                tiendaUiRestoredDone = true;
+                var saved = loadTiendaUiRecoveryState();
+                if (!saved) return;
+                if ($('linkGateOverlay') && $('linkGateOverlay').classList.contains('open')) return;
+                var needsRender = false;
+                if (typeof saved.search === 'string' && saved.search !== state.search) {
+                    state.search = saved.search;
+                    if ($('searchInput')) $('searchInput').value = saved.search;
+                    if ($('searchClear')) $('searchClear').style.display = saved.search ? 'block' : 'none';
+                    needsRender = true;
+                }
+                if (typeof saved.category === 'string' && saved.category !== state.category) {
+                    state.category = saved.category;
+                    if ($('catSelect')) $('catSelect').value = saved.category;
+                    needsRender = true;
+                }
+                if (typeof saved.sort === 'string' && saved.sort !== state.sort) {
+                    if (!(isPriceHidden() && (saved.sort === 'price-asc' || saved.sort === 'price-desc'))) {
+                        state.sort = saved.sort;
+                        if ($('sortSelect')) $('sortSelect').value = saved.sort;
+                        needsRender = true;
+                    }
+                }
+                if (canUseAdminButton() && typeof saved.imgFilter === 'string' && saved.imgFilter !== state.imgFilter) {
+                    state.imgFilter = saved.imgFilter;
+                    document.querySelectorAll('.img-filter-btn').forEach(function (b) {
+                        b.classList.toggle('active', b.dataset.imgFilter === saved.imgFilter);
+                    });
+                    needsRender = true;
+                }
+                if (needsRender) {
+                    renderCatalog();
+                }
+                if (saved.openModalId === 'modCart') {
+                    renderCartModal();
+                    openModal('modCart');
+                } else if (saved.openModalId === 'modDetail' && saved.openDetailKey) {
+                    var foundDet = findItemByKey(saved.openDetailKey);
+                    if (foundDet && isItemAllowedByScope(foundDet.item)) {
+                        openProductDetail(saved.openDetailKey);
+                    }
+                }
+                if (Number(saved.scrollY) > 0) {
+                    var yPos = Number(saved.scrollY);
+                    setTimeout(function () {
+                        try { window.scrollTo(0, yPos); } catch (eScr) {}
+                    }, 180);
+                }
+            }
+
+            function openModal(id) { $(id).classList.add('open'); saveTiendaUiRecoveryState(); }
+            function closeModal(id) { $(id).classList.remove('open'); saveTiendaUiRecoveryState(); }
 
             function setAdminState(active) {
                 if (active && !canUseAdminButton()) {
@@ -6707,6 +6805,15 @@
                 }
 
                 bindEvents();
+                restoreTiendaUiRecoveryState();
+
+                var tiendaScrollTimer = null;
+                window.addEventListener('scroll', function () {
+                    clearTimeout(tiendaScrollTimer);
+                    tiendaScrollTimer = setTimeout(saveTiendaUiRecoveryState, 220);
+                }, { passive: true });
+                window.addEventListener('pagehide', saveTiendaUiRecoveryState);
+                window.addEventListener('beforeunload', saveTiendaUiRecoveryState);
 
                 // Notificar a la app padre (Droguería El Olam) que el catálogo ya está listo y enviar los laboratorios disponibles
                 try {
@@ -6732,6 +6839,7 @@
                     searchTimer = setTimeout(function () {
                         state.search = val;
                         renderCatalog();
+                        saveTiendaUiRecoveryState();
                     }, 120);
                 });
 
@@ -6740,17 +6848,20 @@
                     this.style.display = 'none';
                     state.search = '';
                     renderCatalog();
+                    saveTiendaUiRecoveryState();
                     $('searchInput').focus();
                 });
 
                 $('catSelect').addEventListener('change', function () {
                     state.category = this.value;
                     renderCatalog();
+                    saveTiendaUiRecoveryState();
                 });
 
                 $('sortSelect').addEventListener('change', function () {
                     state.sort = this.value;
                     renderCatalog();
+                    saveTiendaUiRecoveryState();
                 });
 
                 // Image filter pills (exclusivo Supervisor / Administrador)
@@ -6763,6 +6874,7 @@
                         b.classList.toggle('active', b === btn);
                     });
                     renderCatalog();
+                    saveTiendaUiRecoveryState();
                 });
 
                 // Grid delegation

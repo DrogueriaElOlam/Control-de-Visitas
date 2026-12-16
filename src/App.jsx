@@ -62,6 +62,12 @@ import {
   subscribeToInternalChat, 
   fetchRemoteChatMessages 
 } from './lib/internalChat';
+import { isSuperUser, normalizeText } from './lib/formsPermissions';
+import {
+  loadWorkspaceSnapshot,
+  saveWorkspaceSnapshot,
+  clearUserRecoverySnapshotsOnExplicitLogout
+} from './lib/crashRecovery';
 
 export default function App() {
 
@@ -97,6 +103,56 @@ export default function App() {
   const [showSupervisorRemindersModal, setShowSupervisorRemindersModal] = useState(false);
   const [activeAlertReminder, setActiveAlertReminder] = useState(null);
   const triggeredRemindersRef = useRef(new Set());
+  const workspaceRestoredRef = useRef(false);
+
+  const applyRestoredWorkspace = (session) => {
+    const snap = loadWorkspaceSnapshot(session);
+    const isAdminLike = session?.role === 'admin'
+      || isSuperUser(session)
+      || session?.role === 'supervisor'
+      || normalizeText(session?.name || '').includes('antonio celada');
+    const fallbackTab = session?.role === 'admin' ? 'supervision' : 'register';
+    const vendorAllowedTabs = ['register', 'my_visits', 'map', 'report'];
+    const adminAllowedTabs = ['supervision', 'register', 'my_visits', 'dashboard', 'vendors', 'map', 'report'];
+
+    if (snap && typeof snap === 'object') {
+      const targetTab = snap.activeTab;
+      const validTab = isAdminLike
+        ? (adminAllowedTabs.includes(targetTab) ? targetTab : fallbackTab)
+        : (vendorAllowedTabs.includes(targetTab) ? targetTab : fallbackTab);
+      setActiveTab(validTab);
+
+      const m = (snap.modals && typeof snap.modals === 'object') ? snap.modals : {};
+      setShowReportModal(Boolean(m.showReportModal));
+      setShowCashModal(Boolean(m.showCashModal));
+      setCashModalTarget(m.cashModalTarget && typeof m.cashModalTarget === 'object' ? m.cashModalTarget : { vendorName: null, reportId: null });
+      setShowFormulariosModal(Boolean(m.showFormulariosModal));
+      setShowVendorChatModal(Boolean(m.showVendorChatModal));
+      setShowTiendaModal(Boolean(m.showTiendaModal));
+
+      if (isAdminLike) {
+        setShowDirectoryModal(Boolean(m.showDirectoryModal));
+        setShowSupervisionModal(Boolean(m.showSupervisionModal));
+        setShowAjustesModal(Boolean(m.showAjustesModal));
+        setShowAdminTicketsModal(Boolean(m.showAdminTicketsModal));
+        setShowConnectionsModal(Boolean(m.showConnectionsModal));
+        setShowOtpModal(Boolean(m.showOtpModal));
+        setShowLogoutOtpModal(Boolean(m.showLogoutOtpModal));
+        setShowSupabaseModal(Boolean(m.showSupabaseModal));
+        setShowSupervisorRemindersModal(Boolean(m.showSupervisorRemindersModal));
+      }
+
+      if (Number(snap.scrollY) > 0 && typeof window !== 'undefined') {
+        const yPos = Number(snap.scrollY);
+        setTimeout(() => {
+          try { window.scrollTo({ top: yPos, behavior: 'auto' }); } catch (_) {}
+        }, 250);
+      }
+    } else {
+      setActiveTab(fallbackTab);
+    }
+    workspaceRestoredRef.current = true;
+  };
 
   // Función unificada para registrar y notificar conexiones en tiempo real
   const recordConnectionNotification = (notif) => {
@@ -139,7 +195,7 @@ export default function App() {
     const saved = getSavedSession();
     if (saved) {
       setCurrentUser(saved);
-      setActiveTab(saved.role === 'admin' ? 'supervision' : 'register');
+      applyRestoredWorkspace(saved);
     } else {
       setCurrentUser(null);
     }
@@ -394,6 +450,79 @@ export default function App() {
     }
   }, [darkMode]);
 
+  // Guardar continuamente el estado completo del espacio de trabajo ante cierres forzados / reinicios
+  useEffect(() => {
+    if (!currentUser || !workspaceRestoredRef.current) return;
+    saveWorkspaceSnapshot(currentUser, {
+      activeTab,
+      modals: {
+        showReportModal,
+        showCashModal,
+        cashModalTarget,
+        showDirectoryModal,
+        showFormulariosModal,
+        showSupervisionModal,
+        showAjustesModal,
+        showAdminTicketsModal,
+        showVendorChatModal,
+        showConnectionsModal,
+        showOtpModal,
+        showLogoutOtpModal,
+        showSupabaseModal,
+        showTiendaModal,
+        showSupervisorRemindersModal
+      },
+      scrollY: typeof window !== 'undefined' ? (window.scrollY || 0) : 0
+    });
+  }, [
+    currentUser,
+    activeTab,
+    showReportModal,
+    showCashModal,
+    cashModalTarget,
+    showDirectoryModal,
+    showFormulariosModal,
+    showSupervisionModal,
+    showAjustesModal,
+    showAdminTicketsModal,
+    showVendorChatModal,
+    showConnectionsModal,
+    showOtpModal,
+    showLogoutOtpModal,
+    showSupabaseModal,
+    showTiendaModal,
+    showSupervisorRemindersModal
+  ]);
+
+  useEffect(() => {
+    if (!currentUser || !workspaceRestoredRef.current || typeof window === 'undefined') return;
+    let scrollTimer = null;
+    const persistScrollNow = () => {
+      if (!currentUser || !workspaceRestoredRef.current) return;
+      saveWorkspaceSnapshot(currentUser, { scrollY: window.scrollY || 0 });
+    };
+    const handleScroll = () => {
+      if (scrollTimer) clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(persistScrollNow, 220);
+    };
+    const handleHiddenOrUnload = (ev) => {
+      if (document.visibilityState === 'hidden' || ev?.type === 'pagehide' || ev?.type === 'beforeunload') {
+        persistScrollNow();
+      }
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('pagehide', handleHiddenOrUnload);
+    window.addEventListener('beforeunload', handleHiddenOrUnload);
+    document.addEventListener('visibilitychange', handleHiddenOrUnload);
+    return () => {
+      if (scrollTimer) clearTimeout(scrollTimer);
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('pagehide', handleHiddenOrUnload);
+      window.removeEventListener('beforeunload', handleHiddenOrUnload);
+      document.removeEventListener('visibilitychange', handleHiddenOrUnload);
+    };
+  }, [currentUser]);
+
   async function loadInitialData() {
     try {
       // Depuración automática de visitas y puntos de prueba huérfanos de Josué y Elio en almacenamiento local
@@ -444,7 +573,7 @@ export default function App() {
   // Login handler
   const handleLoginSuccess = (session) => {
     setCurrentUser(session);
-    setActiveTab(session.role === 'admin' ? 'supervision' : 'register');
+    applyRestoredWorkspace(session);
     if (session.role === 'vendor' || (session.name && session.name !== 'Administrador')) {
       recordVendorLoginSession(session);
     }
@@ -465,6 +594,8 @@ export default function App() {
   const executeLogout = () => {
     setShowLogoutSupervisorModal(false);
     stopSilentTracking();
+    workspaceRestoredRef.current = false;
+    clearUserRecoverySnapshotsOnExplicitLogout(currentUser);
     const userToRevoke = currentUser?.name || currentUser?.username;
     clearSession(userToRevoke);
     setCurrentUser(null);

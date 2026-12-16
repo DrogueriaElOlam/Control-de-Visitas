@@ -28,6 +28,7 @@ import {
 } from '../lib/cashCollections';
 import { getLocalDateString } from '../lib/dateUtils';
 import { isSuperUser } from '../lib/formsPermissions';
+import { loadModuleRecoveryState, saveModuleRecoveryState } from '../lib/crashRecovery';
 
 export default function CashCollectionsModal({ 
   isOpen, 
@@ -44,9 +45,12 @@ export default function CashCollectionsModal({
   const isAdmin = currentUser?.role === 'admin' || isSuperUser(currentUser);
   const todayStr = getLocalDateString();
 
+  const cashRecoveryInit = loadModuleRecoveryState('cash_collections_drafts', currentUser) || {};
+
   // Selected vendor
   const [selectedVendorName, setSelectedVendorName] = useState(() => {
     if (initialVendorName) return initialVendorName;
+    if (isAdmin && cashRecoveryInit.selectedVendorName) return cashRecoveryInit.selectedVendorName;
     if (!isAdmin && currentUser?.name) return currentUser.name;
     const vendorWithVisits = visits.find(v => v.vendorName)?.vendorName;
     return vendorWithVisits || vendors[0]?.name || currentUser?.name || 'Karina Pineda';
@@ -56,9 +60,18 @@ export default function CashCollectionsModal({
   const [showNewDatePicker, setShowNewDatePicker] = useState(false);
   const [newReportDate, setNewReportDate] = useState(todayStr);
 
-  // Active report ID & unsaved in-memory draft (no persist hasta presionar "Guardar Reporte")
-  const [activeReportId, setActiveReportId] = useState(initialReportId || null);
-  const [localUnsavedDrafts, setLocalUnsavedDrafts] = useState({});
+  // Active report ID & unsaved in-memory draft (respaldado localmente ante cierres forzados, sin publicar al Reporte General hasta Guardar)
+  const [activeReportId, setActiveReportId] = useState(() => initialReportId || cashRecoveryInit.activeReportId || null);
+  const [localUnsavedDrafts, setLocalUnsavedDrafts] = useState(() => (
+    cashRecoveryInit.localUnsavedDrafts && typeof cashRecoveryInit.localUnsavedDrafts === 'object'
+      ? cashRecoveryInit.localUnsavedDrafts
+      : {}
+  ));
+  const [pendingOverlayDraft, setPendingOverlayDraft] = useState(() => (
+    cashRecoveryInit.activeDraftOverlay && typeof cashRecoveryInit.activeDraftOverlay === 'object'
+      ? cashRecoveryInit.activeDraftOverlay
+      : null
+  ));
 
   // Success message state
   const [successMsg, setSuccessMsg] = useState('');
@@ -125,11 +138,36 @@ export default function CashCollectionsModal({
 
   useEffect(() => {
     if (activeReport) {
-      setDraftReport(JSON.parse(JSON.stringify(activeReport)));
+      const base = JSON.parse(JSON.stringify(activeReport));
+      if (pendingOverlayDraft && pendingOverlayDraft.id === base.id) {
+        if (Array.isArray(pendingOverlayDraft.rows)) base.rows = pendingOverlayDraft.rows;
+        if (typeof pendingOverlayDraft.observaciones === 'string') base.observaciones = pendingOverlayDraft.observaciones;
+        if (pendingOverlayDraft.total != null) base.total = pendingOverlayDraft.total;
+      }
+      setDraftReport(base);
     } else {
       setDraftReport(null);
     }
   }, [activeReportId, activeReport]);
+
+  // Persistir borradores locales e in-progress ante cierres forzados / reinicios sin publicarlos al Reporte General
+  useEffect(() => {
+    if (!isOpen) return;
+    const nextOverlay = draftReport && draftReport.id
+      ? {
+          id: draftReport.id,
+          rows: draftReport.rows,
+          observaciones: draftReport.observaciones || '',
+          total: draftReport.total || 0
+        }
+      : null;
+    saveModuleRecoveryState('cash_collections_drafts', {
+      selectedVendorName,
+      activeReportId,
+      localUnsavedDrafts,
+      activeDraftOverlay: nextOverlay
+    }, currentUser);
+  }, [isOpen, selectedVendorName, activeReportId, localUnsavedDrafts, draftReport, currentUser]);
 
   // Handle row changes
   const handleRowChange = (index, field, value) => {
@@ -202,6 +240,7 @@ export default function CashCollectionsModal({
       delete copy[draftReport.id];
       return copy;
     });
+    setPendingOverlayDraft(null);
     setSyncTick(prev => prev + 1);
     setSuccessMsg(`¡Reporte de Cobros en Efectivo (${saved?.date || draftReport.date}) guardado y visible en el Reporte General de ese día!`);
     setTimeout(() => setSuccessMsg(''), 4000);

@@ -26,10 +26,15 @@ import SupervisionHistory from './SupervisionHistory';
 
 import VendorEvaluationForm from './VendorEvaluationForm';
 import DailySupervisionForm from './DailySupervisionForm';
+import { loadModuleRecoveryState, saveModuleRecoveryState } from '../lib/crashRecovery';
 
 export default function SupervisionForm({ currentUser = null, autoAuth = true, onOpenTiendaModal = null }) {
+  const savedSupUi = loadModuleRecoveryState('supervision_form_ui', currentUser) || {};
   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(autoAuth || currentUser?.role === 'admin'));
-  const [activeSection, setActiveSection] = useState('todos');
+  const [activeSection, setActiveSection] = useState(() => savedSupUi.activeSection || 'todos');
+  useEffect(() => {
+    saveModuleRecoveryState('supervision_form_ui', { activeSection }, currentUser);
+  }, [activeSection, currentUser]);
   const [password, setPassword] = useState('');
   const [viaticos, setViaticos] = useState([]);
   const [recibos, setRecibos] = useState([]);

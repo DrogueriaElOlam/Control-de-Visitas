@@ -67,6 +67,7 @@ import {
   deleteBurnedShareLinksInCloud,
   computeShareLinkStatus
 } from '../lib/tiendaVendors';
+import { loadModuleRecoveryState, saveModuleRecoveryState } from '../lib/crashRecovery';
 import {
   fetchTiendaViewLogs,
   computeTiendaAnalytics,
@@ -99,11 +100,17 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }, [vendors]);
 
+  const savedTiendaUi = loadModuleRecoveryState('tienda_virtual_ui', currentUser) || {};
+
   // Para vendedores regulares: siempre bloqueado a SU propio perfil.
   // Para Supervisor (Antonio Celada): inicia con su propio perfil y puede cambiar a cualquier vendedor o Catálogo General.
   // Para Administrador: inicia en Catálogo General y puede seleccionar cualquier vendedor.
   const defaultSelectedVendor = currentUser?.role === 'admin' ? '' : myCanonicalName;
-  const [selectedVendorName, setSelectedVendorName] = useState(defaultSelectedVendor);
+  const [selectedVendorName, setSelectedVendorName] = useState(() => (
+    canAdmin && typeof savedTiendaUi.selectedVendorName === 'string'
+      ? savedTiendaUi.selectedVendorName
+      : defaultSelectedVendor
+  ));
   const [phoneInput, setPhoneInput] = useState('');
   const [savedPhone, setSavedPhone] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
@@ -122,22 +129,22 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   }, [visibilityConfig]);
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [priceAutoSaveFeedback, setPriceAutoSaveFeedback] = useState('');
-  const [showShareFilterModal, setShowShareFilterModal] = useState(false);
-  const [visibilityModalTab, setVisibilityModalTab] = useState('prices'); // 'prices' | 'labs' | 'timer'
-  const [visibilityEditTarget, setVisibilityEditTarget] = useState('__global__'); // '__global__' | nombre del vendedor | tm:<id>
-  const [labFilterSearch, setLabFilterSearch] = useState('');
+  const [showShareFilterModal, setShowShareFilterModal] = useState(() => Boolean(canAdmin && savedTiendaUi.showShareFilterModal));
+  const [visibilityModalTab, setVisibilityModalTab] = useState(() => savedTiendaUi.visibilityModalTab || 'prices'); // 'prices' | 'labs' | 'timer'
+  const [visibilityEditTarget, setVisibilityEditTarget] = useState(() => savedTiendaUi.visibilityEditTarget || '__global__'); // '__global__' | nombre del vendedor | tm:<id>
+  const [labFilterSearch, setLabFilterSearch] = useState(() => savedTiendaUi.labFilterSearch || '');
 
   // Control de Enlaces Temporales (Temporizador por vendedor, quemado y solicitudes de extensión)
   const [shareLinks, setShareLinks] = useState([]);
   const [loadingShareLinks, setLoadingShareLinks] = useState(false);
   const [linkActionBusyId, setLinkActionBusyId] = useState(null);
-  const [linkFilterMode, setLinkFilterMode] = useState('all'); // 'all' | 'requests' | 'active' | 'burned'
+  const [linkFilterMode, setLinkFilterMode] = useState(() => savedTiendaUi.linkFilterMode || 'all'); // 'all' | 'requests' | 'active' | 'burned'
   const [customHoursByVendor, setCustomHoursByVendor] = useState({});
   const [customExtendHoursByLink, setCustomExtendHoursByLink] = useState({});
   const [selectedTimerVendorKeys, setSelectedTimerVendorKeys] = useState([]);
   const [bulkTimerHours, setBulkTimerHours] = useState('2');
   const [globalTimerDraftHours, setGlobalTimerDraftHours] = useState('2');
-  const [showVendorLinksModal, setShowVendorLinksModal] = useState(false);
+  const [showVendorLinksModal, setShowVendorLinksModal] = useState(() => Boolean(savedTiendaUi.showVendorLinksModal));
   const [vendorRequestHours, setVendorRequestHours] = useState({});
   const [vendorRequestNote, setVendorRequestNote] = useState({});
   const [lastTimedShareUrl, setLastTimedShareUrl] = useState('');
@@ -146,7 +153,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
 
   // Directorio independiente de Equipo de Telemarketing (almacenado en nube con ID fijo reutilizable)
   const [telemarketingTeam, setTelemarketingTeam] = useState(() => getStoredTelemarketingTeam());
-  const [showTelemarketingModal, setShowTelemarketingModal] = useState(false);
+  const [showTelemarketingModal, setShowTelemarketingModal] = useState(() => Boolean(canAdmin && savedTiendaUi.showTelemarketingModal));
   const [tmFormName, setTmFormName] = useState('');
   const [tmFormPhone, setTmFormPhone] = useState('');
   const [tmEditingId, setTmEditingId] = useState(null);
@@ -154,25 +161,76 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   const [tmModalFeedback, setTmModalFeedback] = useState('');
 
   // Panel activo (solo Admin / Supervisor pueden cambiar a 'orders' o 'logs')
-  const [activePanel, setActivePanel] = useState('catalog'); // 'catalog' | 'orders' | 'logs'
+  const [activePanel, setActivePanel] = useState(() => (
+    canAdmin && (savedTiendaUi.activePanel === 'orders' || savedTiendaUi.activePanel === 'logs')
+      ? savedTiendaUi.activePanel
+      : 'catalog'
+  ));
 
   // Estado del Log y Contador de Visualizaciones (solo Admin / Supervisor)
   const [viewLogs, setViewLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
-  const [logSourceFilter, setLogSourceFilter] = useState('all'); // all | cliente_link | app_interna
-  const [logSellerFilter, setLogSellerFilter] = useState('');
-  const [logDateFilter, setLogDateFilter] = useState('');
-  const [logSearch, setLogSearch] = useState('');
+  const [logSourceFilter, setLogSourceFilter] = useState(() => savedTiendaUi.logSourceFilter || 'all'); // all | cliente_link | app_interna
+  const [logSellerFilter, setLogSellerFilter] = useState(() => savedTiendaUi.logSellerFilter || '');
+  const [logDateFilter, setLogDateFilter] = useState(() => savedTiendaUi.logDateFilter || '');
+  const [logSearch, setLogSearch] = useState(() => savedTiendaUi.logSearch || '');
 
   // Estado del Historial de Pedidos de la Tienda (solo Admin / Supervisor)
   const [ordersList, setOrdersList] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
-  const [orderStatusFilter, setOrderStatusFilter] = useState('all'); // all | Pendiente | Atendido | Anulado
-  const [orderSourceFilter, setOrderSourceFilter] = useState('all'); // all | cliente_link | app_interna
-  const [orderSellerFilter, setOrderSellerFilter] = useState('');
-  const [orderDateFilter, setOrderDateFilter] = useState('');
-  const [orderSearch, setOrderSearch] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState(() => savedTiendaUi.orderStatusFilter || 'all'); // all | Pendiente | Atendido | Anulado
+  const [orderSourceFilter, setOrderSourceFilter] = useState(() => savedTiendaUi.orderSourceFilter || 'all'); // all | cliente_link | app_interna
+  const [orderSellerFilter, setOrderSellerFilter] = useState(() => savedTiendaUi.orderSellerFilter || '');
+  const [orderDateFilter, setOrderDateFilter] = useState(() => savedTiendaUi.orderDateFilter || '');
+  const [orderSearch, setOrderSearch] = useState(() => savedTiendaUi.orderSearch || '');
   const [expandedOrderId, setExpandedOrderId] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    saveModuleRecoveryState('tienda_virtual_ui', {
+      selectedVendorName: canAdmin ? selectedVendorName : myCanonicalName,
+      activePanel: canAdmin ? activePanel : 'catalog',
+      showShareFilterModal: canAdmin ? showShareFilterModal : false,
+      visibilityModalTab,
+      visibilityEditTarget,
+      labFilterSearch,
+      linkFilterMode,
+      showVendorLinksModal,
+      showTelemarketingModal: canAdmin ? showTelemarketingModal : false,
+      logSourceFilter,
+      logSellerFilter,
+      logDateFilter,
+      logSearch,
+      orderStatusFilter,
+      orderSourceFilter,
+      orderSellerFilter,
+      orderDateFilter,
+      orderSearch
+    }, currentUser);
+  }, [
+    isOpen,
+    currentUser,
+    canAdmin,
+    myCanonicalName,
+    selectedVendorName,
+    activePanel,
+    showShareFilterModal,
+    visibilityModalTab,
+    visibilityEditTarget,
+    labFilterSearch,
+    linkFilterMode,
+    showVendorLinksModal,
+    showTelemarketingModal,
+    logSourceFilter,
+    logSellerFilter,
+    logDateFilter,
+    logSearch,
+    orderStatusFilter,
+    orderSourceFilter,
+    orderSellerFilter,
+    orderDateFilter,
+    orderSearch
+  ]);
 
   const loadViewLogs = async () => {
     if (!canAdmin) return;

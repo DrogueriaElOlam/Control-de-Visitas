@@ -40,6 +40,11 @@ import { saveGpsPoint } from '../lib/trackingDb';
 import VendorSupportChatModal from './VendorSupportChatModal';
 import ScheduleReminderModal from './ScheduleReminderModal';
 import QuickMathPadModal from './QuickMathPadModal';
+import {
+  loadModuleRecoveryState,
+  saveModuleRecoveryState,
+  clearModuleRecoveryState
+} from '../lib/crashRecovery';
 
 const STORAGE_KNOWN_SECTORS_KEY = 'olam_known_sectors_v2';
 const DEFAULT_KNOWN_SECTORS = [
@@ -51,12 +56,18 @@ const DEFAULT_KNOWN_SECTORS = [
 export default function VisitRegistration({ currentUser, onVisitAdded, allVisits = [], onLogout, onNavigate }) {
   const isAdmin = currentUser?.role === 'admin';
   const isSpecialVendor = isAdmin || isSuperUser(currentUser) || (currentUser?.role === 'supervisor') || (currentUser?.name && normalizeText(currentUser.name).includes('antonio celada'));
-  const [clientType, setClientType] = useState('propio');
-  const [clientCode, setClientCode] = useState('');
-  const [clientName, setClientName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [secondaryPhone, setSecondaryPhone] = useState('');
-  const [showSecondaryPhone, setShowSecondaryPhone] = useState(false);
+  const restoredDraftRef = useRef(undefined);
+  if (restoredDraftRef.current === undefined) {
+    restoredDraftRef.current = loadModuleRecoveryState('visit_registration_draft', currentUser) || {};
+  }
+  const initialDraft = restoredDraftRef.current;
+
+  const [clientType, setClientType] = useState(() => initialDraft.clientType || 'propio');
+  const [clientCode, setClientCode] = useState(() => initialDraft.clientCode || '');
+  const [clientName, setClientName] = useState(() => initialDraft.clientName || '');
+  const [phone, setPhone] = useState(() => initialDraft.phone || '');
+  const [secondaryPhone, setSecondaryPhone] = useState(() => initialDraft.secondaryPhone || '');
+  const [showSecondaryPhone, setShowSecondaryPhone] = useState(() => Boolean(initialDraft.showSecondaryPhone));
   const [validationErrors, setValidationErrors] = useState(null);
 
   // Estados para el Chat Interno de Soporte con el Administrador
@@ -77,20 +88,20 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
   const [autofillNotice, setAutofillNotice] = useState('');
 
   // Período, tipo y fecha de visita (control manual por el usuario)
-  const [dayPeriod, setDayPeriod] = useState(() => getDefaultDayPeriod());
-  const [visitType, setVisitType] = useState('presencial');
-  const [visitDate, setVisitDate] = useState(() => getLocalDateString());
+  const [dayPeriod, setDayPeriod] = useState(() => initialDraft.dayPeriod || getDefaultDayPeriod());
+  const [visitType, setVisitType] = useState(() => initialDraft.visitType || 'presencial');
+  const [visitDate, setVisitDate] = useState(() => initialDraft.visitDate || getLocalDateString());
 
 
   // Ventas
-  const [hasSale, setHasSale] = useState(false);
-  const [saleType, setSaleType] = useState('presencial');
-  const [saleAmount, setSaleAmount] = useState('');
-  const [cartItems, setCartItems] = useState([]);
+  const [hasSale, setHasSale] = useState(() => Boolean(initialDraft.hasSale));
+  const [saleType, setSaleType] = useState(() => initialDraft.saleType || 'presencial');
+  const [saleAmount, setSaleAmount] = useState(() => initialDraft.saleAmount || '');
+  const [cartItems, setCartItems] = useState(() => Array.isArray(initialDraft.cartItems) ? initialDraft.cartItems : []);
 
   // Cobros
-  const [hasCollection, setHasCollection] = useState(false);
-  const [collectionAmounts, setCollectionAmounts] = useState({
+  const [hasCollection, setHasCollection] = useState(() => Boolean(initialDraft.hasCollection));
+  const [collectionAmounts, setCollectionAmounts] = useState(() => initialDraft.collectionAmounts || {
     efectivo: '',
     transferencia: '',
     cheque: '',
@@ -169,7 +180,7 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
   const [locError, setLocError] = useState('');
 
   // Observaciones y Envío
-  const [observations, setObservations] = useState('');
+  const [observations, setObservations] = useState(() => initialDraft.observations || '');
   const [submitting, setSubmitting] = useState(false);
   const [successNotif, setSuccessNotif] = useState(false);
 
@@ -187,6 +198,7 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
   });
 
   const [route, setRoute] = useState(() => {
+    if (initialDraft.route) return initialDraft.route;
     try {
       const isPinned = localStorage.getItem('olam_is_route_pinned') === 'true';
       const savedPinned = localStorage.getItem('olam_pinned_route');
@@ -228,7 +240,7 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
     }
   };
 
-  const [sector, setSector] = useState('');
+  const [sector, setSector] = useState(() => initialDraft.sector || '');
   const [knownSectors, setKnownSectors] = useState(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KNOWN_SECTORS_KEY);
@@ -339,6 +351,7 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
         efectivo: '',
         transferencia: '',
         cheque: '',
+        boleta: ''
       });
       setObservations('');
       setVisitDate(getLocalDateString());
@@ -347,6 +360,7 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
       setShowCodeSuggestions(false);
       setShowNameSuggestions(false);
       setAutofillNotice('');
+      clearModuleRecoveryState('visit_registration_draft', currentUser);
       
       if (isRoutePinned) {
         const savedPinned = localStorage.getItem('olam_pinned_route') || route;
@@ -363,6 +377,50 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
       console.warn('Error en resetFormComplete:', e);
     }
   };
+
+  // Auto-guardar continuamente cualquier borrador de visita en curso por si el sistema se traba o reinicia
+  useEffect(() => {
+    saveModuleRecoveryState('visit_registration_draft', {
+      clientType,
+      clientCode,
+      clientName,
+      phone,
+      secondaryPhone,
+      showSecondaryPhone,
+      dayPeriod,
+      visitType,
+      visitDate,
+      route,
+      sector,
+      hasSale,
+      saleType,
+      saleAmount,
+      cartItems,
+      hasCollection,
+      collectionAmounts,
+      observations
+    }, currentUser);
+  }, [
+    currentUser,
+    clientType,
+    clientCode,
+    clientName,
+    phone,
+    secondaryPhone,
+    showSecondaryPhone,
+    dayPeriod,
+    visitType,
+    visitDate,
+    route,
+    sector,
+    hasSale,
+    saleType,
+    saleAmount,
+    cartItems,
+    hasCollection,
+    collectionAmounts,
+    observations
+  ]);
 
   useEffect(() => {
     loadCatalogs();

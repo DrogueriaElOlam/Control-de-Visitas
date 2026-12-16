@@ -8,28 +8,59 @@ import { isSuperUser, getPermittedRoutesForUser, ALL_ROUTES, getRoutesForVendor 
 import { LOGO_DATA_URI } from '../lib/logo';
 import { openAndPrintHtml, downloadHtmlFile } from '../lib/printHtmlHelper';
 import { generateLiquidacionViaticosHtml } from '../lib/liquidacionViaticosHtml';
+import {
+  loadModuleRecoveryState,
+  saveModuleRecoveryState,
+  clearModuleRecoveryState
+} from '../lib/crashRecovery';
 
 export default function LiquidacionViaticosForm({ currentUser }) {
   const isSuper = isSuperUser(currentUser);
-  const [formData, setFormData] = useState({
-    ruta: (!isSuper && currentUser?.route) ? currentUser.route : '',
-    fechaSalida: '',
-    fechaRegreso: '',
-    liquidadoPor: (!isSuper && currentUser?.name) ? currentUser.name : '',
-    gastos: [
-      { 
-        fecha: '', 
-        numeroDocumento: '', 
-        establecimiento: '',
-        alimentacion: '',
-        hotel: '',
-        combustible: '',
-        peajeParqueo: '',
-        fotocopias: '',
-        varios: ''
-      }
-    ]
+  const [formData, setFormData] = useState(() => {
+    const restored = loadModuleRecoveryState('liquidacion_viaticos_draft', currentUser);
+    if (restored && Array.isArray(restored.gastos)) {
+      return {
+        ruta: restored.ruta || ((!isSuper && currentUser?.route) ? currentUser.route : ''),
+        fechaSalida: restored.fechaSalida || '',
+        fechaRegreso: restored.fechaRegreso || '',
+        liquidadoPor: restored.liquidadoPor || ((!isSuper && currentUser?.name) ? currentUser.name : ''),
+        gastos: restored.gastos.length > 0 ? restored.gastos : [{
+          fecha: '',
+          numeroDocumento: '',
+          establecimiento: '',
+          alimentacion: '',
+          hotel: '',
+          combustible: '',
+          peajeParqueo: '',
+          fotocopias: '',
+          varios: ''
+        }]
+      };
+    }
+    return {
+      ruta: (!isSuper && currentUser?.route) ? currentUser.route : '',
+      fechaSalida: '',
+      fechaRegreso: '',
+      liquidadoPor: (!isSuper && currentUser?.name) ? currentUser.name : '',
+      gastos: [
+        { 
+          fecha: '', 
+          numeroDocumento: '', 
+          establecimiento: '',
+          alimentacion: '',
+          hotel: '',
+          combustible: '',
+          peajeParqueo: '',
+          fotocopias: '',
+          varios: ''
+        }
+      ]
+    };
   });
+
+  useEffect(() => {
+    saveModuleRecoveryState('liquidacion_viaticos_draft', formData, currentUser);
+  }, [formData, currentUser]);
 
   // Rutas autorizadas: cuando se selecciona un vendedor, se muestran solo las rutas que tiene asignadas
   const rutasFiltradas = useMemo(() => {
@@ -259,6 +290,7 @@ export default function LiquidacionViaticosForm({ currentUser }) {
 
   const handleClear = () => {
     if (confirm('¿Está seguro de limpiar el formulario?')) {
+      clearModuleRecoveryState('liquidacion_viaticos_draft', currentUser);
       setFormData({
         ruta: '',
         fechaSalida: '',

@@ -53,6 +53,10 @@ import {
 } from '../lib/cashCollections';
 import { getLocalDateString } from '../lib/dateUtils';
 import { resolveClientPhoneForVisit } from '../lib/catalog';
+import {
+  loadModuleRecoveryState,
+  saveModuleRecoveryState
+} from '../lib/crashRecovery';
 
 const CHART_PALETTE = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#64748b'];
 
@@ -70,14 +74,16 @@ export default function VendorReportModal({
   const isAdmin = currentUser?.role === 'admin';
   const isSuper = isAdmin || isSuperUser(currentUser) || (currentUser?.name && normalizeText(currentUser.name).includes('antonio celada')) || currentUser?.role === 'supervisor';
   const todayStr = getLocalDateString();
+  const savedReportRecovery = loadModuleRecoveryState('vendor_report_state', currentUser) || {};
 
   // Vendor selection (Para Antonio Celada o vendedor regular, predeterminar estrictamente a sí mismo)
   const [selectedVendorName, setSelectedVendorName] = useState(() => {
     // Si el usuario es supervisor Antonio Celada, predeterminar directamente a sí mismo para su reporte personal
     if (currentUser?.name && normalizeText(currentUser.name).includes('antonio celada')) {
-      return currentUser.name;
+      return savedReportRecovery.selectedVendorName || currentUser.name;
     }
     if (!isSuper && currentUser?.name) return currentUser.name;
+    if (isSuper && savedReportRecovery.selectedVendorName) return savedReportRecovery.selectedVendorName;
     // Si el usuario actual tiene visitas registradas, preferir su propio nombre
     if (currentUser?.name && visits.some(v => v.vendorName && normalizeText(v.vendorName) === normalizeText(currentUser.name))) {
       return currentUser.name;
@@ -99,12 +105,13 @@ export default function VendorReportModal({
   }, [visits, selectedVendorName]);
 
   // Report configuration state
-  const [periodType, setPeriodType] = useState('daily'); // 'daily' | 'weekly' | 'monthly' | 'custom' | 'all'
+  const [periodType, setPeriodType] = useState(() => savedReportRecovery.periodType || 'daily'); // 'daily' | 'weekly' | 'monthly' | 'custom' | 'all'
   
-  // Initialize date to today
-  const [selectedDate, setSelectedDate] = useState(todayStr);
+  // Initialize date to today (o última fecha consultada tras reinicio)
+  const [selectedDate, setSelectedDate] = useState(() => savedReportRecovery.selectedDate || todayStr);
 
   const [selectedWeekStart, setSelectedWeekStart] = useState(() => {
+    if (savedReportRecovery.selectedWeekStart) return savedReportRecovery.selectedWeekStart;
     const today = getLocalDateString();
     const [y, m, d] = today.split('-').map(Number);
     const dateObj = new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
@@ -115,12 +122,13 @@ export default function VendorReportModal({
   });
 
   const [selectedMonth, setSelectedMonth] = useState(() => {
+    if (savedReportRecovery.selectedMonth) return savedReportRecovery.selectedMonth;
     const today = getLocalDateString();
     return today.slice(0, 7);
   });
 
-  const [customStartDate, setCustomStartDate] = useState(todayStr);
-  const [customEndDate, setCustomEndDate] = useState(todayStr);
+  const [customStartDate, setCustomStartDate] = useState(() => savedReportRecovery.customStartDate || todayStr);
+  const [customEndDate, setCustomEndDate] = useState(() => savedReportRecovery.customEndDate || todayStr);
 
   // Metadata overrides (prefilled but customizable)
   const currentVendorData = vendors.find(v => v.name === selectedVendorName) || currentUser;
@@ -151,7 +159,7 @@ export default function VendorReportModal({
   };
   
   // Tab selector for interactive chart preview in modal: 'commitment' | 'sales_sector' | 'collections_sector'
-  const [chartActiveTab, setChartActiveTab] = useState('commitment');
+  const [chartActiveTab, setChartActiveTab] = useState(() => savedReportRecovery.chartActiveTab || 'commitment');
 
   // 2. Meta Diaria / Compromiso del Vendedor fijada por mes
   const getCommitmentKey = (vendor, period, month) => `olam_commitment_${vendor || 'default'}_${period || 'daily'}_${month || activeMonth}`;
@@ -188,20 +196,72 @@ export default function VendorReportModal({
   };
 
   // Quick Inline Visit Entry Form State
-  const [showQuickForm, setShowQuickForm] = useState(false);
-  const [qCode, setQCode] = useState('');
-  const [qName, setQName] = useState('');
-  const [qSector, setQSector] = useState(routeInput);
-  const [qVisitType, setQVisitType] = useState('presencial');
-  const [qClientType, setQClientType] = useState('propio');
-  const [qPeriod, setQPeriod] = useState('AM');
-  const [qHasSale, setQHasSale] = useState(false);
-  const [qSaleType, setQSaleType] = useState('presencial');
-  const [qSaleAmount, setQSaleAmount] = useState('');
-  const [qHasCollection, setQHasCollection] = useState(false);
-  const [qCollType, setQCollType] = useState('Transferencia');
-  const [qCollAmount, setQCollAmount] = useState('');
-  const [qObs, setQObs] = useState('');
+  const [showQuickForm, setShowQuickForm] = useState(() => Boolean(savedReportRecovery.showQuickForm));
+  const [qCode, setQCode] = useState(() => savedReportRecovery.qCode || '');
+  const [qName, setQName] = useState(() => savedReportRecovery.qName || '');
+  const [qSector, setQSector] = useState(() => savedReportRecovery.qSector || routeInput);
+  const [qVisitType, setQVisitType] = useState(() => savedReportRecovery.qVisitType || 'presencial');
+  const [qClientType, setQClientType] = useState(() => savedReportRecovery.qClientType || 'propio');
+  const [qPeriod, setQPeriod] = useState(() => savedReportRecovery.qPeriod || 'AM');
+  const [qHasSale, setQHasSale] = useState(() => Boolean(savedReportRecovery.qHasSale));
+  const [qSaleType, setQSaleType] = useState(() => savedReportRecovery.qSaleType || 'presencial');
+  const [qSaleAmount, setQSaleAmount] = useState(() => savedReportRecovery.qSaleAmount || '');
+  const [qHasCollection, setQHasCollection] = useState(() => Boolean(savedReportRecovery.qHasCollection));
+  const [qCollType, setQCollType] = useState(() => savedReportRecovery.qCollType || 'Transferencia');
+  const [qCollAmount, setQCollAmount] = useState(() => savedReportRecovery.qCollAmount || '');
+  const [qObs, setQObs] = useState(() => savedReportRecovery.qObs || '');
+
+  // Auto-guardar configuración de filtros y borrador rápido del reporte ante cierres inesperados
+  useEffect(() => {
+    saveModuleRecoveryState('vendor_report_state', {
+      selectedVendorName,
+      periodType,
+      selectedDate,
+      selectedWeekStart,
+      selectedMonth,
+      customStartDate,
+      customEndDate,
+      chartActiveTab,
+      showQuickForm,
+      qCode,
+      qName,
+      qSector,
+      qVisitType,
+      qClientType,
+      qPeriod,
+      qHasSale,
+      qSaleType,
+      qSaleAmount,
+      qHasCollection,
+      qCollType,
+      qCollAmount,
+      qObs
+    }, currentUser);
+  }, [
+    currentUser,
+    selectedVendorName,
+    periodType,
+    selectedDate,
+    selectedWeekStart,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
+    chartActiveTab,
+    showQuickForm,
+    qCode,
+    qName,
+    qSector,
+    qVisitType,
+    qClientType,
+    qPeriod,
+    qHasSale,
+    qSaleType,
+    qSaleAmount,
+    qHasCollection,
+    qCollType,
+    qCollAmount,
+    qObs
+  ]);
   const [qGPS, setQGPS] = useState(null);
   const [isLocating, setIsLocating] = useState(false);
   const [savingVisit, setSavingVisit] = useState(false);

@@ -6,6 +6,11 @@ import FormButtons from './FormButtons';
 import { supabase } from '../lib/supabase';
 import LiquidacionRecibosHistory from './LiquidacionRecibosHistory';
 import { isSuperUser, getPermittedRoutesForUser, ALL_ROUTES } from '../lib/formsPermissions';
+import {
+  loadModuleRecoveryState,
+  saveModuleRecoveryState,
+  clearModuleRecoveryState
+} from '../lib/crashRecovery';
 import { LOGO_DATA_URI } from '../lib/logo';
 import { openAndPrintHtml, downloadHtmlFile } from '../lib/printHtmlHelper';
 import { generateLiquidacionRecibosHtml } from '../lib/liquidacionRecibosHtml';
@@ -99,7 +104,10 @@ export default function LiquidacionRecibosForm({ currentUser }) {
   const [showHistory, setShowHistory] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
-  const [printOrientation, setPrintOrientation] = useState('portrait');
+  const [printOrientation, setPrintOrientation] = useState(() => {
+    const saved = loadModuleRecoveryState('liquidacion_recibos_extra', currentUser);
+    return saved?.printOrientation || 'portrait';
+  });
 
   const [ejecutivos, setEjecutivos] = useState(EJECUTIVOS);
   const [rutas, setRutas] = useState(RUTAS);
@@ -142,8 +150,12 @@ export default function LiquidacionRecibosForm({ currentUser }) {
   }, [currentUser?.name, currentUser?.route, isSuper, availableRutas]);
 
 
-  const [receipts, setReceipts] = useState(
-    Array(MIN_ROWS).fill(null).map(() => ({
+  const [receipts, setReceipts] = useState(() => {
+    const saved = loadModuleRecoveryState('liquidacion_recibos_extra', currentUser);
+    if (saved && Array.isArray(saved.receipts) && saved.receipts.length > 0) {
+      return saved.receipts;
+    }
+    return Array(MIN_ROWS).fill(null).map(() => ({
       recibo: '',
       codigo: '',
       cliente: '',
@@ -151,8 +163,15 @@ export default function LiquidacionRecibosForm({ currentUser }) {
       efectivo: '',
       cheque: '',
       observaciones: ''
-    }))
-  );
+    }));
+  });
+
+  useEffect(() => {
+    saveModuleRecoveryState('liquidacion_recibos_extra', {
+      receipts,
+      printOrientation
+    }, currentUser);
+  }, [receipts, printOrientation, currentUser]);
 
   const [totals, setTotals] = useState({
     boletas: 0,
@@ -401,6 +420,7 @@ export default function LiquidacionRecibosForm({ currentUser }) {
   };
 
   const handleClear = () => {
+    clearModuleRecoveryState('liquidacion_recibos_extra', currentUser);
     setFormData({
       ejecutivo: '',
       rutaCubierta: '',

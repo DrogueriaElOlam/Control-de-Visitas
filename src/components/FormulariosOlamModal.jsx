@@ -14,6 +14,7 @@ import {
   Shield
 } from 'lucide-react';
 import { isSuperUser } from '../lib/formsPermissions';
+import { loadModuleRecoveryState, saveModuleRecoveryState } from '../lib/crashRecovery';
 
 // Formularios
 import SupervisionForm from './SupervisionForm';
@@ -66,14 +67,19 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
   const isSuper = isSuperUser(currentUser);
   const isAdmin = currentUser?.role === 'admin' || isSuper;
   const [activeForm, setActiveForm] = useState(() => {
+    const allowedPublic = ['apertura', 'viaticos', 'liquidacion-viaticos', 'liquidacion-recibos', 'plantilla-boletas'];
+    const allowedAll = [...allowedPublic, 'supervision', 'supervision-central'];
     try {
       const requested = typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('modal_forms')
         : '';
-      const allowedPublic = ['apertura', 'viaticos', 'liquidacion-viaticos', 'liquidacion-recibos', 'plantilla-boletas'];
       if (requested && allowedPublic.includes(requested)) return requested;
       if (requested && isAdmin && (requested === 'supervision' || requested === 'supervision-central')) return requested;
     } catch (_) {}
+    const restored = loadModuleRecoveryState('formularios_modal', currentUser)?.activeForm;
+    if (restored && (isAdmin ? allowedAll.includes(restored) : allowedPublic.includes(restored))) {
+      return restored;
+    }
     return isAdmin ? 'supervision' : 'apertura';
   });
 
@@ -83,6 +89,10 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
       setActiveForm('apertura');
     }
   }, [isAdmin, activeForm]);
+
+  useEffect(() => {
+    saveModuleRecoveryState('formularios_modal', { activeForm }, currentUser);
+  }, [activeForm, currentUser]);
 
   if (!isOpen) return null;
 
