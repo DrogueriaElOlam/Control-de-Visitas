@@ -66,7 +66,8 @@ import { isSuperUser, normalizeText } from './lib/formsPermissions';
 import {
   loadWorkspaceSnapshot,
   saveWorkspaceSnapshot,
-  clearUserRecoverySnapshotsOnExplicitLogout
+  clearUserRecoverySnapshotsOnExplicitLogout,
+  clearOpenModalsFromAllWorkspaces
 } from './lib/crashRecovery';
 
 export default function App() {
@@ -105,7 +106,25 @@ export default function App() {
   const triggeredRemindersRef = useRef(new Set());
   const workspaceRestoredRef = useRef(false);
 
-  const applyRestoredWorkspace = (session) => {
+  const resetAllModalStates = () => {
+    setShowReportModal(false);
+    setShowCashModal(false);
+    setCashModalTarget({ vendorName: null, reportId: null });
+    setShowDirectoryModal(false);
+    setShowFormulariosModal(false);
+    setShowSupervisionModal(false);
+    setShowAjustesModal(false);
+    setShowAdminTicketsModal(false);
+    setShowVendorChatModal(false);
+    setShowConnectionsModal(false);
+    setShowOtpModal(false);
+    setShowLogoutOtpModal(false);
+    setShowSupabaseModal(false);
+    setShowTiendaModal(false);
+    setShowSupervisorRemindersModal(false);
+  };
+
+  const applyRestoredWorkspace = (session, { restoreModals = true } = {}) => {
     const snap = loadWorkspaceSnapshot(session);
     const isAdminLike = session?.role === 'admin'
       || isSuperUser(session)
@@ -122,24 +141,28 @@ export default function App() {
         : (vendorAllowedTabs.includes(targetTab) ? targetTab : fallbackTab);
       setActiveTab(validTab);
 
-      const m = (snap.modals && typeof snap.modals === 'object') ? snap.modals : {};
-      setShowReportModal(Boolean(m.showReportModal));
-      setShowCashModal(Boolean(m.showCashModal));
-      setCashModalTarget(m.cashModalTarget && typeof m.cashModalTarget === 'object' ? m.cashModalTarget : { vendorName: null, reportId: null });
-      setShowFormulariosModal(Boolean(m.showFormulariosModal));
-      setShowVendorChatModal(Boolean(m.showVendorChatModal));
-      setShowTiendaModal(Boolean(m.showTiendaModal));
+      if (restoreModals) {
+        const m = (snap.modals && typeof snap.modals === 'object') ? snap.modals : {};
+        setShowReportModal(Boolean(m.showReportModal));
+        setShowCashModal(Boolean(m.showCashModal));
+        setCashModalTarget(m.cashModalTarget && typeof m.cashModalTarget === 'object' ? m.cashModalTarget : { vendorName: null, reportId: null });
+        setShowFormulariosModal(Boolean(m.showFormulariosModal));
+        setShowVendorChatModal(Boolean(m.showVendorChatModal));
+        setShowTiendaModal(Boolean(m.showTiendaModal));
 
-      if (isAdminLike) {
-        setShowDirectoryModal(Boolean(m.showDirectoryModal));
-        setShowSupervisionModal(Boolean(m.showSupervisionModal));
-        setShowAjustesModal(Boolean(m.showAjustesModal));
-        setShowAdminTicketsModal(Boolean(m.showAdminTicketsModal));
-        setShowConnectionsModal(Boolean(m.showConnectionsModal));
-        setShowOtpModal(Boolean(m.showOtpModal));
-        setShowLogoutOtpModal(Boolean(m.showLogoutOtpModal));
-        setShowSupabaseModal(Boolean(m.showSupabaseModal));
-        setShowSupervisorRemindersModal(Boolean(m.showSupervisorRemindersModal));
+        if (isAdminLike) {
+          setShowDirectoryModal(Boolean(m.showDirectoryModal));
+          setShowSupervisionModal(Boolean(m.showSupervisionModal));
+          setShowAjustesModal(Boolean(m.showAjustesModal));
+          setShowAdminTicketsModal(Boolean(m.showAdminTicketsModal));
+          setShowConnectionsModal(Boolean(m.showConnectionsModal));
+          setShowOtpModal(Boolean(m.showOtpModal));
+          setShowLogoutOtpModal(Boolean(m.showLogoutOtpModal));
+          setShowSupabaseModal(Boolean(m.showSupabaseModal));
+          setShowSupervisorRemindersModal(Boolean(m.showSupervisorRemindersModal));
+        }
+      } else {
+        resetAllModalStates();
       }
 
       if (Number(snap.scrollY) > 0 && typeof window !== 'undefined') {
@@ -150,6 +173,7 @@ export default function App() {
       }
     } else {
       setActiveTab(fallbackTab);
+      resetAllModalStates();
     }
     workspaceRestoredRef.current = true;
   };
@@ -192,10 +216,25 @@ export default function App() {
 
   // Initialize session and theme
   useEffect(() => {
+    // Garantizar purga automática de bundles JS viejos y destrabar modales atascados al actualizar versión
+    const APP_BUILD_REV = 'olam_rev_20261217_tienda_hooks_fix_v8';
+    try {
+      const storedRev = localStorage.getItem('olam_app_build_rev');
+      if (storedRev !== APP_BUILD_REV) {
+        localStorage.setItem('olam_app_build_rev', APP_BUILD_REV);
+        clearOpenModalsFromAllWorkspaces();
+        if ('caches' in window) {
+          caches.keys().then((names) => {
+            names.forEach((name) => caches.delete(name));
+          });
+        }
+      }
+    } catch (_) {}
+
     const saved = getSavedSession();
     if (saved) {
       setCurrentUser(saved);
-      applyRestoredWorkspace(saved);
+      applyRestoredWorkspace(saved, { restoreModals: true });
     } else {
       setCurrentUser(null);
     }
@@ -216,20 +255,6 @@ export default function App() {
 
     // Sincronizar reportes de cobros en efectivo desde la nube al iniciar
     fetchCashReportsFromCloud().catch(() => {});
-
-    // Garantizar purga automática de bundles JS viejos en teléfonos y navegadores
-    const APP_BUILD_REV = 'olam_rev_20261124_minegocio_sanitize_v7';
-    try {
-      const storedRev = localStorage.getItem('olam_app_build_rev');
-      if (storedRev !== APP_BUILD_REV) {
-        localStorage.setItem('olam_app_build_rev', APP_BUILD_REV);
-        if ('caches' in window) {
-          caches.keys().then((names) => {
-            names.forEach((name) => caches.delete(name));
-          });
-        }
-      }
-    } catch (_) {}
 
     loadInitialData();
 
@@ -573,7 +598,7 @@ export default function App() {
   // Login handler
   const handleLoginSuccess = (session) => {
     setCurrentUser(session);
-    applyRestoredWorkspace(session);
+    applyRestoredWorkspace(session, { restoreModals: false });
     if (session.role === 'vendor' || (session.name && session.name !== 'Administrador')) {
       recordVendorLoginSession(session);
     }
@@ -593,6 +618,7 @@ export default function App() {
 
   const executeLogout = () => {
     setShowLogoutSupervisorModal(false);
+    resetAllModalStates();
     stopSilentTracking();
     workspaceRestoredRef.current = false;
     clearUserRecoverySnapshotsOnExplicitLogout(currentUser);
@@ -864,25 +890,29 @@ export default function App() {
       )}
 
       {/* Modal Reporte Cobros en Efectivo (conforme formato PDF solicitado) */}
-      <CashCollectionsModal
-        isOpen={showCashModal}
-        onClose={() => {
-          setShowCashModal(false);
-          setCashModalTarget({ vendorName: null, reportId: null });
-        }}
-        currentUser={currentUser}
-        vendors={vendors}
-        visits={visits}
-        initialVendorName={cashModalTarget?.vendorName}
-        initialReportId={cashModalTarget?.reportId}
-      />
+      {showCashModal && (
+        <CashCollectionsModal
+          isOpen={true}
+          onClose={() => {
+            setShowCashModal(false);
+            setCashModalTarget({ vendorName: null, reportId: null });
+          }}
+          currentUser={currentUser}
+          vendors={vendors}
+          visits={visits}
+          initialVendorName={cashModalTarget?.vendorName}
+          initialReportId={cashModalTarget?.reportId}
+        />
+      )}
 
       {/* Modal Carga Masiva de Clientes desde Excel (Panel Administrador) */}
-      <AdminClientDirectoryModal
-        isOpen={showDirectoryModal}
-        onClose={() => setShowDirectoryModal(false)}
-        visits={visits}
-      />
+      {showDirectoryModal && (
+        <AdminClientDirectoryModal
+          isOpen={true}
+          onClose={() => setShowDirectoryModal(false)}
+          visits={visits}
+        />
+      )}
 
       {/* Módulo Oficial de Formularios Droguería El Olam */}
       <FormulariosOlamModal
@@ -912,22 +942,26 @@ export default function App() {
       />
 
       {/* Modal del Administrador: Gestión de Solicitudes y Chat de Soporte */}
-      <AdminSupportTicketsModal
-        isOpen={showAdminTicketsModal}
-        onClose={() => {
-          setShowAdminTicketsModal(false);
-          const stats = getAdminSupportStats();
-          setPendingTicketsCount(stats.totalPending);
-        }}
-        currentUser={currentUser}
-      />
+      {showAdminTicketsModal && (
+        <AdminSupportTicketsModal
+          isOpen={true}
+          onClose={() => {
+            setShowAdminTicketsModal(false);
+            const stats = getAdminSupportStats();
+            setPendingTicketsCount(stats.totalPending);
+          }}
+          currentUser={currentUser}
+        />
+      )}
 
       {/* Modal del Vendedor: Chat Privado con el Administrador */}
-      <VendorSupportChatModal
-        isOpen={showVendorChatModal}
-        onClose={() => setShowVendorChatModal(false)}
-        currentUser={currentUser}
-      />
+      {showVendorChatModal && (
+        <VendorSupportChatModal
+          isOpen={true}
+          onClose={() => setShowVendorChatModal(false)}
+          currentUser={currentUser}
+        />
+      )}
 
       {/* Modal del Administrador: Historial y Registro de Conexiones de Vendedores en Línea */}
       <AdminVendorConnectionsModal
@@ -955,29 +989,35 @@ export default function App() {
       />
 
       {/* Modal de Monitoreo de Recordatorios & Seguimiento para Supervisor / Admin */}
-      <SupervisorRemindersModal
-        isOpen={showSupervisorRemindersModal}
-        onClose={() => setShowSupervisorRemindersModal(false)}
-        currentUser={currentUser}
-      />
+      {showSupervisorRemindersModal && (
+        <SupervisorRemindersModal
+          isOpen={true}
+          onClose={() => setShowSupervisorRemindersModal(false)}
+          currentUser={currentUser}
+        />
+      )}
 
       {/* Modal de Alerta Activa en Vivo de Recordatorio (Desactivación obligatoria) */}
-      <ActiveReminderAlertModal
-        reminder={activeAlertReminder}
-        onClose={() => setActiveAlertReminder(null)}
-        currentUser={currentUser}
-        onCompleted={(completedRem) => {
-          console.log('Recordatorio completado y desactivado:', completedRem);
-        }}
-      />
+      {activeAlertReminder && (
+        <ActiveReminderAlertModal
+          reminder={activeAlertReminder}
+          onClose={() => setActiveAlertReminder(null)}
+          currentUser={currentUser}
+          onCompleted={(completedRem) => {
+            console.log('Recordatorio completado y desactivado:', completedRem);
+          }}
+        />
+      )}
 
       {/* Modal Oficial: Tienda Virtual y Catálogo Droguería El Olam */}
-      <TiendaVirtualModal
-        isOpen={showTiendaModal}
-        onClose={() => setShowTiendaModal(false)}
-        currentUser={currentUser}
-        vendors={vendors}
-      />
+      {showTiendaModal && (
+        <TiendaVirtualModal
+          isOpen={true}
+          onClose={() => setShowTiendaModal(false)}
+          currentUser={currentUser}
+          vendors={vendors}
+        />
+      )}
 
       {/* Herramienta Visual para Seleccionar y Marcar Cambios (100% oculta por defecto; solo se activa si se presiona Ctrl+Shift+S) */}
       <VisualFeedbackSelector />

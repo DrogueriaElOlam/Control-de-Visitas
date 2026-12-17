@@ -151,3 +151,34 @@ export function clearUserRecoverySnapshotsOnExplicitLogout(user) {
     });
   });
 }
+
+export function clearOpenModalsFromAllWorkspaces() {
+  [typeof localStorage !== 'undefined' ? localStorage : null, typeof sessionStorage !== 'undefined' ? sessionStorage : null].forEach((st) => {
+    if (!st) return;
+    getStorageKeysSafe(st).forEach((k) => {
+      if (!k.startsWith(WORKSPACE_PREFIX)) return;
+      try {
+        const raw = st.getItem(k);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          parsed.modals = {};
+          st.setItem(k, JSON.stringify(parsed));
+        }
+      } catch (_) {
+        try { st.removeItem(k); } catch (__) {}
+      }
+    });
+  });
+}
+
+export function clearAllRecoverySnapshots() {
+  [typeof localStorage !== 'undefined' ? localStorage : null, typeof sessionStorage !== 'undefined' ? sessionStorage : null].forEach((st) => {
+    if (!st) return;
+    getStorageKeysSafe(st).forEach((k) => {
+      if (k.startsWith(WORKSPACE_PREFIX) || k.startsWith(MODULE_PREFIX) || k === LAST_USER_KEY) {
+        try { st.removeItem(k); } catch (_) {}
+      }
+    });
+  });
+}

@@ -1258,8 +1258,6 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     return 'Todos';
   }, [visibilityConfig, activeExcludedValidCount, activeIncludedCount, activeEffectiveVisibility, catalogLabs.length, customVendorsCount, activeProfileName]);
 
-  if (!isOpen) return null;
-
   const shareUrl = activeTelemarketingMember
     ? buildPublicCatalogUrl({
         tmId: activeTelemarketingMember.id,
@@ -1645,6 +1643,8 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     mintingShareLink,
     copied
   ]);
+
+  if (!isOpen) return null;
 
   const handleShareWhatsApp = async () => {
     if (catalogLabs.length > 0 && activeIncludedCount === 0) {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw, LogOut } from 'lucide-react';
 import { clearSession } from '../lib/db';
+import { clearOpenModalsFromAllWorkspaces, clearAllRecoverySnapshots } from '../lib/crashRecovery';
 
 export default class GlobalErrorBoundary extends React.Component {
   constructor(props) {
@@ -14,16 +15,19 @@ export default class GlobalErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('Error no capturado en la aplicación Droguería El Olam:', error, errorInfo);
+    clearOpenModalsFromAllWorkspaces();
     this.setState({ errorInfo });
   }
 
   handleReload = () => {
+    clearOpenModalsFromAllWorkspaces();
     window.location.reload();
   };
 
   handleResetSession = () => {
     try {
       clearSession();
+      clearAllRecoverySnapshots();
       localStorage.removeItem('olam_current_auth_v4_forced_logout');
       localStorage.removeItem('olam_current_auth_v2');
     } catch (_) {}

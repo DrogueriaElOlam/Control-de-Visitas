@@ -2627,29 +2627,33 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
       </div>
 
       {/* Modal de Soporte y Chat Interno con Administración */}
-      <VendorSupportChatModal
-        isOpen={showSupportChat}
-        onClose={() => setShowSupportChat(false)}
-        currentUser={currentUser}
-        initialTicketData={supportTicketData}
-      />
+      {showSupportChat && (
+        <VendorSupportChatModal
+          isOpen={true}
+          onClose={() => setShowSupportChat(false)}
+          currentUser={currentUser}
+          initialTicketData={supportTicketData}
+        />
+      )}
 
       {/* Modal de Agendar Recordatorio de Seguimiento */}
-      <ScheduleReminderModal
-        isOpen={showReminderModal}
-        onClose={() => setShowReminderModal(false)}
-        clientData={{
-          clientCode,
-          clientName,
-          route,
-          vendorName: currentUser?.name
-        }}
-        initialObservations={observations}
-        currentUser={currentUser}
-        onReminderSaved={(newReminder) => {
-          console.log('Recordatorio agendado exitosamente:', newReminder);
-        }}
-      />
+      {showReminderModal && (
+        <ScheduleReminderModal
+          isOpen={true}
+          onClose={() => setShowReminderModal(false)}
+          clientData={{
+            clientCode,
+            clientName,
+            route,
+            vendorName: currentUser?.name
+          }}
+          initialObservations={observations}
+          currentUser={currentUser}
+          onReminderSaved={(newReminder) => {
+            console.log('Recordatorio agendado exitosamente:', newReminder);
+          }}
+        />
+      )}
 
       {/* Teclado de Calculadora Táctil (Celular y Tablet) */}
       <QuickMathPadModal
