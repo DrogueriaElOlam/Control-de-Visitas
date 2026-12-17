@@ -410,6 +410,19 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
       ? (savedPhone || resolveProfileWhatsAppPhone(activeProfileName, availableVendors, telemarketingTeam))
       : '';
 
+    const activeTimerBadge = timerSummaryStats.pendingRequestsCount > 0
+      ? `${timerSummaryStats.pendingRequestsCount} sol.`
+      : (timerSummaryStats.timedVendorsCount > 0
+        ? `${timerSummaryStats.timedVendorsCount} ven.`
+        : (timerSummaryStats.globalHours > 0 ? `${timerSummaryStats.globalHours}h` : 'Ilimitado'));
+
+    const activeCopyLabelBase = mintingShareLink
+      ? 'Generando...'
+      : (copied
+        ? 'Copiado'
+        : (activeProfileName ? 'Copiar mi link' : 'Copiar link general'));
+    const activeCopyLabel = `${activeCopyLabelBase}${!mintingShareLink && !copied && activeEffectiveVisibility.timerHours > 0 ? ` (${activeEffectiveVisibility.timerHours}h)` : ''}`;
+
     win.postMessage(
       {
         type: 'OLAM_CATALOG_AUTH',
@@ -427,6 +440,21 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         allVisibilityConfig: visibilityConfig,
         shareTimerMode: activeEffectiveVisibility.timerMode || 'unlimited',
         shareTimerHours: Number(activeEffectiveVisibility.timerHours) || 0,
+        adminToolbarStats: canAdmin
+          ? {
+              telemarketingCount: telemarketingTeam.length,
+              pricesBadge: pricesButtonBadgeText,
+              pricesAnyHidden: pricesSummaryStats.hiddenCount > 0 || pricesSummaryStats.globalHidden,
+              visibilityBadge: shareFilterBadgeText,
+              visibilityFiltered: activeExcludedValidCount > 0 || activeEffectiveVisibility.hideZeroPrice || activeEffectiveVisibility.hideDisponibleCodes || customVendorsCount > 0,
+              timerBadge: activeTimerBadge,
+              timerPendingCount: timerSummaryStats.pendingRequestsCount,
+              timerActive: timerSummaryStats.timedVendorsCount > 0 || timerSummaryStats.globalHours > 0,
+              copyLinkLabel: activeCopyLabel,
+              mintingShareLink,
+              copied
+            }
+          : null,
         // Para vendedores regulares: impone las reglas de visibilidad en su propia tienda y en los enlaces que compartan
         enforcedVisibility: !canAdmin
           ? {
@@ -458,13 +486,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     );
   };
 
-  useEffect(() => {
-    if (isOpen && iframeReady) {
-      sendAuthContextToIframe();
-    }
-  }, [isOpen, iframeReady, canAdmin, activeProfileName, savedPhone, availableVendors, phonesVersion, activeEffectiveVisibility]);
+  const iframeActionHandlersRef = useRef({});
 
-  // Escuchar mensajes del iframe: handshake READY y guardado de teléfonos (SOLO Admin/Supervisor)
+  // Escuchar mensajes del iframe: handshake READY y acciones del apartado Administrar (SOLO Admin/Supervisor)
   useEffect(() => {
     if (!isOpen) return;
     const handleIframeMessage = async (ev) => {
@@ -477,7 +501,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
           setCatalogLabs(msg.labs.map((l) => ({ id: String(l.id), name: String(l.name || '') })));
         }
         setIframeReady(true);
-        sendAuthContextToIframe();
+        iframeActionHandlersRef.current.sendAuthContext?.();
         return;
       }
 
@@ -528,6 +552,72 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         if (canAdmin) {
           setActivePanel('orders');
           loadOrdersHistory();
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_OPEN_TELEMARKETING') {
+        if (canAdmin) {
+          setTmFormName('');
+          setTmFormPhone('');
+          setTmEditingId(null);
+          setTmModalFeedback('');
+          setShowTelemarketingModal(true);
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_OPEN_PRICES') {
+        if (canAdmin) {
+          setVisibilityModalTab('prices');
+          setShowShareFilterModal(true);
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_OPEN_VISIBILITY') {
+        if (canAdmin) {
+          setLabFilterSearch('');
+          setVisibilityEditTarget(iframeActionHandlersRef.current.selectedVendorName || '__global__');
+          setVisibilityModalTab('labs');
+          setShowShareFilterModal(true);
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_OPEN_TIMER') {
+        if (canAdmin) {
+          loadShareLinks();
+          setVisibilityModalTab('timer');
+          setShowShareFilterModal(true);
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_TOGGLE_WATERMARK') {
+        if (canAdmin) {
+          iframeActionHandlersRef.current.onToggleWatermark?.();
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_PREVIEW_WATERMARK_OPACITY') {
+        if (canAdmin && msg.opacity != null) {
+          iframeActionHandlersRef.current.onPreviewWatermarkOpacity?.(Number(msg.opacity));
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_SET_WATERMARK_OPACITY') {
+        if (canAdmin && msg.opacity != null) {
+          iframeActionHandlersRef.current.onPersistWatermarkOpacity?.(Number(msg.opacity));
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_COPY_LINK') {
+        if (canAdmin) {
+          iframeActionHandlersRef.current.onCopyShareLinkFromIframe?.();
         }
         return;
       }
@@ -1457,45 +1547,104 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     }
   };
 
-  const handleCopyShareLink = async () => {
+  const handleCopyShareLink = async ({ fromIframe = false } = {}) => {
+    const notifyIframe = (payload) => {
+      if (!fromIframe) return;
+      try {
+        iframeRef.current?.contentWindow?.postMessage(
+          { type: 'OLAM_CATALOG_COPY_LINK_RESULT', ...payload },
+          window.location.origin
+        );
+      } catch (_) {}
+    };
+
     if (catalogLabs.length > 0 && activeIncludedCount === 0) {
-      setErrorMsg('Todos los laboratorios están ocultos para este perfil. Habilita al menos 1 en "Controlar qué ven".');
+      const errTxt = 'Todos los laboratorios están ocultos para este perfil. Habilita al menos 1 en "Controlar qué ven".';
+      setErrorMsg(errTxt);
+      notifyIframe({ ok: false, error: errTxt });
       return;
     }
     if (activeProfileName && !savedPhone) {
-      setErrorMsg(canAdmin
+      const errTxt = canAdmin
         ? 'Primero asigna y guarda el número de WhatsApp de este vendedor en Configuración.'
-        : 'Tu número de WhatsApp aún no ha sido asignado por Administración/Supervisión.');
+        : 'Tu número de WhatsApp aún no ha sido asignado por Administración/Supervisión.';
+      setErrorMsg(errTxt);
+      notifyIframe({ ok: false, error: errTxt });
       return;
     }
     setErrorMsg('');
     try {
       const { url, timedHours } = await prepareFinalShareUrlForCurrentProfile();
-      try {
-        await navigator.clipboard.writeText(url);
-      } catch (_) {
-        const ta = document.createElement('textarea');
-        ta.value = url;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (__) {}
-        document.body.removeChild(ta);
+      let clipboardCopiedInParent = false;
+      if (!fromIframe || document.hasFocus()) {
+        try {
+          await navigator.clipboard.writeText(url);
+          clipboardCopiedInParent = true;
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = url;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            clipboardCopiedInParent = Boolean(document.execCommand('copy'));
+          } catch (__) {
+            clipboardCopiedInParent = false;
+          }
+          document.body.removeChild(ta);
+        }
       }
+      const successMsg = timedHours > 0
+        ? `⏱️ ¡Enlace temporal de ${timedHours} hora(s) copiado! Inicia al abrir el cliente y después se quema.`
+        : '¡Enlace público de cliente copiado! (Sin botón de Administrador)';
       setCopied(true);
-      setStatusMsg(
-        timedHours > 0
-          ? `⏱️ ¡Enlace temporal de ${timedHours} hora(s) copiado! Inicia al abrir el cliente y después se quema.`
-          : '¡Enlace público de cliente copiado! (Sin botón de Administrador)'
-      );
+      setStatusMsg(successMsg);
+      notifyIframe({
+        ok: true,
+        url,
+        clipboardCopiedInParent,
+        message: successMsg
+      });
       setTimeout(() => {
         setCopied(false);
       }, 3000);
     } catch (err) {
-      setErrorMsg(err?.message || 'No se pudo generar el enlace temporal en Supabase.');
+      const errTxt = err?.message || 'No se pudo generar el enlace temporal en Supabase.';
+      setErrorMsg(errTxt);
+      notifyIframe({ ok: false, error: errTxt });
     }
   };
+
+  iframeActionHandlersRef.current = {
+    selectedVendorName,
+    sendAuthContext: sendAuthContextToIframe,
+    onToggleWatermark: handleToggleWatermark,
+    onPreviewWatermarkOpacity: handlePreviewWatermarkOpacity,
+    onPersistWatermarkOpacity: handlePersistWatermarkOpacity,
+    onCopyShareLinkFromIframe: () => handleCopyShareLink({ fromIframe: true })
+  };
+
+  useEffect(() => {
+    if (isOpen && iframeReady) {
+      sendAuthContextToIframe();
+    }
+  }, [
+    isOpen,
+    iframeReady,
+    canAdmin,
+    activeProfileName,
+    savedPhone,
+    availableVendors,
+    phonesVersion,
+    activeEffectiveVisibility,
+    telemarketingTeam,
+    visibilityConfig,
+    catalogLabs,
+    shareLinks,
+    mintingShareLink,
+    copied
+  ]);
 
   const handleShareWhatsApp = async () => {
     if (catalogLabs.length > 0 && activeIncludedCount === 0) {
@@ -1773,206 +1922,29 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               )}
             </div>
 
-            {/* ACCIONES DE COMPARTIR LINK PÚBLICO (SIN BOTÓN ADMIN) */}
+            {/* ACCIONES DE COMPARTIR LINK PÚBLICO (CONTROLES ADMIN MOVIDOS A APARTADO ADMINISTRAR) */}
             <div className="flex items-center gap-1.5 flex-wrap">
-              {canAdmin && (
+              {!canAdmin && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setTmFormName('');
-                    setTmFormPhone('');
-                    setTmEditingId(null);
-                    setTmModalFeedback('');
-                    setShowTelemarketingModal(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border-cyan-300 dark:bg-cyan-950/60 dark:text-cyan-200 dark:border-cyan-700"
-                  title="Crear y administrar ejecutivas de Telemarketing, cambiar nombre/número si se retira alguien y compartir links fijos actualizables"
+                  disabled={mintingShareLink}
+                  onClick={() => handleCopyShareLink()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
+                  title="Copiar enlace público del catálogo para enviar a clientes (sin botón de administrador)"
                 >
-                  <Headset size={13} />
-                  <span>Telemarketing</span>
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-600 text-white">
-                    {telemarketingTeam.length}
+                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                  <span>
+                    {mintingShareLink
+                      ? 'Generando...'
+                      : copied
+                        ? 'Copiado'
+                        : (activeProfileName ? 'Copiar mi link' : 'Copiar link general')}
+                    {!mintingShareLink && !copied && activeEffectiveVisibility.timerHours > 0
+                      ? ` (${activeEffectiveVisibility.timerHours}h)`
+                      : ''}
                   </span>
                 </button>
               )}
-
-              {canAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVisibilityModalTab('prices');
-                    setShowShareFilterModal(true);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm ${
-                    pricesSummaryStats.hiddenCount > 0 || pricesSummaryStats.globalHidden
-                      ? 'bg-rose-100 hover:bg-rose-200 text-rose-900 border-rose-300 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700'
-                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700'
-                  }`}
-                  title="Control exclusivo Admin/Supervisor: decide qué vendedores muestran precios y cuáles los ocultan (manteniendo pedidos activos)"
-                >
-                  <DollarSign size={13} />
-                  <span>Precios</span>
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                    pricesSummaryStats.hiddenCount > 0 || pricesSummaryStats.globalHidden
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-emerald-600 text-white'
-                  }`}>
-                    {pricesButtonBadgeText}
-                  </span>
-                </button>
-              )}
-
-              {canAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLabFilterSearch('');
-                    setVisibilityEditTarget(selectedVendorName || '__global__');
-                    setVisibilityModalTab('labs');
-                    setShowShareFilterModal(true);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm ${
-                    activeExcludedValidCount > 0 || activeEffectiveVisibility.hideZeroPrice || activeEffectiveVisibility.hideDisponibleCodes || customVendorsCount > 0
-                      ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-700'
-                      : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600'
-                  }`}
-                  title="Control exclusivo Admin/Supervisor: elige qué pueden ver tus vendedores en sus tiendas y enlaces compartidos"
-                >
-                  <Filter size={13} />
-                  <span>Controlar qué ven</span>
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                    activeExcludedValidCount > 0 || activeEffectiveVisibility.hideZeroPrice || activeEffectiveVisibility.hideDisponibleCodes || customVendorsCount > 0
-                      ? 'bg-amber-500 text-white'
-                      : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200'
-                  }`}>
-                    {shareFilterBadgeText}
-                  </span>
-                </button>
-              )}
-
-              {canAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    loadShareLinks();
-                    setVisibilityModalTab('timer');
-                    setShowShareFilterModal(true);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm ${
-                    timerSummaryStats.pendingRequestsCount > 0
-                      ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 animate-pulse'
-                      : timerSummaryStats.timedVendorsCount > 0 || timerSummaryStats.globalHours > 0
-                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
-                        : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600'
-                  }`}
-                  title="Configurar temporizador de enlaces por vendedor (- / + horas o Ilimitado), quemar enlaces y autorizar más tiempo"
-                >
-                  <Clock size={13} />
-                  <span>Temporizador</span>
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                    timerSummaryStats.pendingRequestsCount > 0
-                      ? 'bg-slate-950 text-amber-300'
-                      : timerSummaryStats.timedVendorsCount > 0 || timerSummaryStats.globalHours > 0
-                        ? 'bg-amber-600 text-white'
-                        : 'bg-slate-400 text-white'
-                  }`}>
-                    {timerSummaryStats.pendingRequestsCount > 0
-                      ? `${timerSummaryStats.pendingRequestsCount} sol.`
-                      : timerSummaryStats.timedVendorsCount > 0
-                        ? `${timerSummaryStats.timedVendorsCount} ven.`
-                        : (timerSummaryStats.globalHours > 0 ? `${timerSummaryStats.globalHours}h` : 'Ilimitado')}
-                  </span>
-                </button>
-              )}
-
-              {canAdmin && (
-                <div className="inline-flex items-center gap-1 flex-wrap">
-                  <button
-                    type="button"
-                    disabled={savingVisibility}
-                    onClick={handleToggleWatermark}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border shadow-sm disabled:opacity-60 ${
-                      isWatermarkEnabled
-                        ? 'bg-blue-50 hover:bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-700'
-                        : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'
-                    }`}
-                    title={isWatermarkEnabled
-                      ? `Marca de agua activada al ${watermarkOpacityPct}%. Clic para desactivarla.`
-                      : 'Marca de agua DESACTIVADA. Clic para activarla.'}
-                  >
-                    <ShieldCheck size={13} className={isWatermarkEnabled ? 'text-blue-700 dark:text-blue-300' : 'text-slate-400'} />
-                    <span>Marca de Agua</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                      isWatermarkEnabled ? 'bg-blue-700 text-white' : 'bg-slate-400 text-white'
-                    }`}>
-                      {isWatermarkEnabled ? `${watermarkOpacityPct}%` : 'Inactiva'}
-                    </span>
-                  </button>
-
-                  {isWatermarkEnabled && (
-                    <div
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-800 shadow-xs"
-                      title="Ajustar intensidad de la marca de agua: más clara (-) o más oscura (+)"
-                    >
-                      <button
-                        type="button"
-                        disabled={savingVisibility || watermarkOpacity <= 0.06}
-                        onClick={() => handlePersistWatermarkOpacity(watermarkOpacity - 0.08)}
-                        className="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 flex items-center justify-center cursor-pointer disabled:opacity-40"
-                        title="Hacer marca de agua MÁS CLARA"
-                        aria-label="Hacer marca de agua más clara"
-                      >
-                        <Minus size={11} />
-                      </button>
-                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none">Clara</span>
-                      <input
-                        type="range"
-                        min={6}
-                        max={85}
-                        step={1}
-                        value={watermarkOpacityPct}
-                        onChange={(e) => handlePreviewWatermarkOpacity(Number(e.target.value) / 100)}
-                        onMouseUp={(e) => handlePersistWatermarkOpacity(Number(e.currentTarget.value) / 100)}
-                        onTouchEnd={(e) => handlePersistWatermarkOpacity(Number(e.currentTarget.value) / 100)}
-                        onKeyUp={(e) => handlePersistWatermarkOpacity(Number(e.currentTarget.value) / 100)}
-                        className="w-16 sm:w-20 h-1.5 accent-blue-700 cursor-pointer"
-                        aria-label="Intensidad de marca de agua"
-                      />
-                      <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 select-none">Oscura</span>
-                      <button
-                        type="button"
-                        disabled={savingVisibility || watermarkOpacity >= 0.85}
-                        onClick={() => handlePersistWatermarkOpacity(watermarkOpacity + 0.08)}
-                        className="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 flex items-center justify-center cursor-pointer disabled:opacity-40"
-                        title="Hacer marca de agua MÁS OSCURA"
-                        aria-label="Hacer marca de agua más oscura"
-                      >
-                        <Plus size={11} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <button
-                type="button"
-                disabled={mintingShareLink}
-                onClick={handleCopyShareLink}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
-                title="Copiar enlace público del catálogo para enviar a clientes (sin botón de administrador)"
-              >
-                {copied ? <Check size={13} /> : <Copy size={13} />}
-                <span>
-                  {mintingShareLink
-                    ? 'Generando...'
-                    : copied
-                      ? 'Copiado'
-                      : (activeProfileName ? 'Copiar mi link' : 'Copiar link general')}
-                  {!mintingShareLink && !copied && activeEffectiveVisibility.timerHours > 0
-                    ? ` (${activeEffectiveVisibility.timerHours}h)`
-                    : ''}
-                </span>
-              </button>
 
               <button
                 type="button"
@@ -3698,7 +3670,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         {/* MODAL DE EQUIPO DE TELEMARKETING (SOLO ADMIN / SUPERVISOR) */}
         {canAdmin && showTelemarketingModal && (
           <div
-            className="fixed inset-0 z-[101] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
             onClick={(e) => { if (e.target === e.currentTarget) setShowTelemarketingModal(false); }}
           >
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-cyan-200 dark:border-cyan-800 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
@@ -3923,7 +3895,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         {/* MODAL PARA VENDEDORES: VER SUS ENLACES TEMPORALES Y SOLICITAR AUTORIZACIÓN DE MÁS TIEMPO */}
         {showVendorLinksModal && (
           <div
-            className="fixed inset-0 z-[102] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
             onClick={(e) => { if (e.target === e.currentTarget) setShowVendorLinksModal(false); }}
           >
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-indigo-200 dark:border-indigo-800 w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden">

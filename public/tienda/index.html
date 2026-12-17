@@ -302,6 +302,166 @@
             color: #fca5a5;
         }
 
+        .admin-bar-controls-row {
+            width: 100%;
+            padding-top: 8px;
+            border-top: 1px solid rgba(148, 163, 184, 0.24);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .admin-bar-controls-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: #cbd5e1;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .admin-sub-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1px 7px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 800;
+            line-height: 1.35;
+        }
+
+        .btn-adm-telemarketing {
+            background: #ecfeff;
+            color: #164e63;
+            border-color: #67e8f9;
+        }
+        .btn-adm-telemarketing:hover { background: #cffafe; }
+        .btn-adm-telemarketing .admin-sub-badge { background: #0891b2; color: #ffffff; }
+
+        .btn-adm-prices.is-visible {
+            background: #ecfdf5;
+            color: #064e3b;
+            border-color: #6ee7b7;
+        }
+        .btn-adm-prices.is-visible:hover { background: #d1fae5; }
+        .btn-adm-prices.is-visible .admin-sub-badge { background: #059669; color: #ffffff; }
+
+        .btn-adm-prices.is-hidden {
+            background: #ffe4e6;
+            color: #881337;
+            border-color: #fda4af;
+        }
+        .btn-adm-prices.is-hidden:hover { background: #fecdd3; }
+        .btn-adm-prices.is-hidden .admin-sub-badge { background: #e11d48; color: #ffffff; }
+
+        .btn-adm-visibility {
+            background: #ffffff;
+            color: #1e293b;
+            border-color: #cbd5e1;
+        }
+        .btn-adm-visibility:hover { background: #f1f5f9; }
+        .btn-adm-visibility .admin-sub-badge { background: #e0e7ff; color: #1e3a8a; }
+        .btn-adm-visibility.is-filtered {
+            background: #fef3c7;
+            color: #78350f;
+            border-color: #fcd34d;
+        }
+        .btn-adm-visibility.is-filtered:hover { background: #fde68a; }
+        .btn-adm-visibility.is-filtered .admin-sub-badge { background: #f59e0b; color: #ffffff; }
+
+        .btn-adm-timer {
+            background: #ffffff;
+            color: #1e293b;
+            border-color: #cbd5e1;
+        }
+        .btn-adm-timer:hover { background: #f1f5f9; }
+        .btn-adm-timer .admin-sub-badge { background: #64748b; color: #ffffff; }
+        .btn-adm-timer.is-active {
+            background: #fffbeb;
+            color: #78350f;
+            border-color: #fcd34d;
+        }
+        .btn-adm-timer.is-active:hover { background: #fef3c7; }
+        .btn-adm-timer.is-active .admin-sub-badge { background: #d97706; color: #ffffff; }
+        .btn-adm-timer.is-urgent {
+            background: #f59e0b;
+            color: #0f172a;
+            border-color: #d97706;
+            animation: adminPulse 1.5s infinite;
+        }
+        .btn-adm-timer.is-urgent .admin-sub-badge { background: #0f172a; color: #fcd34d; }
+
+        @keyframes adminPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.78; }
+        }
+
+        .btn-adm-watermark {
+            background: #eff6ff;
+            color: #1e3a8a;
+            border-color: #93c5fd;
+        }
+        .btn-adm-watermark:hover { background: #dbeafe; }
+        .btn-adm-watermark .admin-sub-badge { background: #1d4ed8; color: #ffffff; }
+        .btn-adm-watermark.is-inactive {
+            background: #e2e8f0;
+            color: #475569;
+            border-color: #cbd5e1;
+        }
+        .btn-adm-watermark.is-inactive:hover { background: #cbd5e1; }
+        .btn-adm-watermark.is-inactive .admin-sub-badge { background: #64748b; color: #ffffff; }
+
+        .admin-wm-opacity-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 8px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(147, 197, 253, 0.4);
+        }
+
+        .btn-adm-wm-step {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.12);
+            color: #f8fafc;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.15s;
+        }
+        .btn-adm-wm-step:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+        .btn-adm-wm-step:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .admin-wm-range {
+            width: 82px;
+            height: 6px;
+            accent-color: #60a5fa;
+            cursor: pointer;
+        }
+
+        .btn-adm-copy-link {
+            background: #4f46e5;
+            color: #ffffff;
+            border-color: #4338ca;
+        }
+        .btn-adm-copy-link:hover:not(:disabled) { background: #4338ca; }
+        .btn-adm-copy-link.is-copied {
+            background: #16a34a;
+            border-color: #15803d;
+        }
+
         /* CONTROLS TOOLBAR */
         .toolbar {
             max-width: 1700px;
@@ -1965,6 +2125,53 @@
                 <button id="btnLogoutAdmin" class="btn btn-danger btn-sm" type="button">
                     <i class="fa fa-sign-out"></i> Salir
                 </button>
+            </div>
+            <div id="adminControlsRow" class="admin-bar-controls-row">
+                <span class="admin-bar-controls-label">
+                    <i class="fa fa-sliders"></i> Control de Tienda, Visibilidad y Enlaces:
+                </span>
+                <div class="admin-bar-group">
+                    <button id="btnAdminTelemarketing" class="btn btn-sm btn-adm-telemarketing" type="button" title="Crear y administrar ejecutivas de Telemarketing, cambiar nombre/número y compartir links fijos">
+                        <i class="fa fa-headphones"></i>
+                        <span>Telemarketing</span>
+                        <span id="adminTmBadge" class="admin-sub-badge">0</span>
+                    </button>
+                    <button id="btnAdminPrices" class="btn btn-sm btn-adm-prices is-visible" type="button" title="Decide qué vendedores muestran precios y cuáles los ocultan">
+                        <i class="fa fa-dollar"></i>
+                        <span>Precios</span>
+                        <span id="adminPricesBadge" class="admin-sub-badge">Visibles</span>
+                    </button>
+                    <button id="btnAdminControlVisibility" class="btn btn-sm btn-adm-visibility" type="button" title="Elige qué laboratorios y códigos pueden ver tus vendedores y clientes">
+                        <i class="fa fa-filter"></i>
+                        <span>Controlar qué ven</span>
+                        <span id="adminVisibilityBadge" class="admin-sub-badge">Todos</span>
+                    </button>
+                    <button id="btnAdminTimer" class="btn btn-sm btn-adm-timer" type="button" title="Configurar temporizador de enlaces por vendedor, quemar enlaces y autorizar tiempo">
+                        <i class="fa fa-clock-o"></i>
+                        <span>Temporizador</span>
+                        <span id="adminTimerBadge" class="admin-sub-badge">Ilimitado</span>
+                    </button>
+                    <button id="btnAdminWatermark" class="btn btn-sm btn-adm-watermark" type="button" title="Activar o desactivar marca de agua y bloqueo de descarga en toda la tienda">
+                        <i class="fa fa-shield"></i>
+                        <span>Marca de Agua</span>
+                        <span id="adminWatermarkBadge" class="admin-sub-badge">26%</span>
+                    </button>
+                    <div id="adminWatermarkOpacityBox" class="admin-wm-opacity-box" title="Aclarar (-) u oscurecer (+) la marca de agua">
+                        <button id="btnAdminWmLighter" class="btn-adm-wm-step" type="button" title="Aclarar marca de agua">
+                            <i class="fa fa-minus"></i>
+                            <span>Aclarar</span>
+                        </button>
+                        <input id="adminWmOpacityRange" class="admin-wm-range" type="range" min="6" max="85" step="1" value="26" aria-label="Intensidad de marca de agua">
+                        <button id="btnAdminWmDarker" class="btn-adm-wm-step" type="button" title="Oscurecer marca de agua">
+                            <span>Oscurecer</span>
+                            <i class="fa fa-plus"></i>
+                        </button>
+                    </div>
+                    <button id="btnAdminCopyLink" class="btn btn-sm btn-adm-copy-link" type="button" title="Copiar enlace público del catálogo para enviar a clientes (sin botón de administrador)">
+                        <i id="adminCopyLinkIcon" class="fa fa-copy"></i>
+                        <span id="adminCopyLinkLabel">Copiar mi link</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -4531,6 +4738,9 @@
                     });
                 }
                 renderCatalog();
+                if (active) {
+                    syncAdminBarToolbarState();
+                }
             }
 
             function renderEditImagePreview(src, label) {
@@ -4818,21 +5028,106 @@
                 allVendorsList: [],
                 shareTimerMode: 'unlimited',
                 shareTimerHours: 0,
-                cachedVisibilityConfig: null
+                cachedVisibilityConfig: null,
+                adminToolbarStats: null
             };
+
+            function isRunningTopWindow() {
+                try {
+                    return window.self === window.top;
+                } catch (e) {
+                    return true;
+                }
+            }
 
             function canUseAdminButton() {
                 // Cualquier enlace abierto directamente en navegador (fuera del iframe de Droguería El Olam) JAMÁS muestra el botón Administrar
-                try {
-                    if (window.self === window.top) return false;
-                } catch (e) {
-                    return false;
-                }
+                if (isRunningTopWindow()) return false;
                 // Dentro del iframe de Droguería El Olam, obedece estrictamente el permiso del padre (solo Administrador y Supervisor Antonio Celada)
                 if (hostAuthContext.received) {
                     return !!hostAuthContext.allowAdmin;
                 }
                 return false;
+            }
+
+            var adminCopyFeedbackTimer = null;
+
+            function syncAdminBarToolbarState() {
+                var stats = (hostAuthContext && hostAuthContext.adminToolbarStats) ? hostAuthContext.adminToolbarStats : {};
+                var tmBadge = $('adminTmBadge');
+                if (tmBadge) {
+                    tmBadge.textContent = String(stats.telemarketingCount != null ? stats.telemarketingCount : 0);
+                }
+
+                var pricesBtn = $('btnAdminPrices');
+                var pricesBadge = $('adminPricesBadge');
+                if (pricesBtn && pricesBadge) {
+                    var anyHidden = !!stats.pricesAnyHidden;
+                    pricesBtn.classList.toggle('is-hidden', anyHidden);
+                    pricesBtn.classList.toggle('is-visible', !anyHidden);
+                    pricesBadge.textContent = stats.pricesBadge || (anyHidden ? 'Ocultos' : 'Visibles');
+                }
+
+                var visBtn = $('btnAdminControlVisibility');
+                var visBadge = $('adminVisibilityBadge');
+                if (visBtn && visBadge) {
+                    visBtn.classList.toggle('is-filtered', !!stats.visibilityFiltered);
+                    visBadge.textContent = stats.visibilityBadge || 'Todos';
+                }
+
+                var timerBtn = $('btnAdminTimer');
+                var timerBadge = $('adminTimerBadge');
+                if (timerBtn && timerBadge) {
+                    var pendingCount = Number(stats.timerPendingCount) || 0;
+                    var isTimed = !!stats.timerActive;
+                    timerBtn.classList.toggle('is-urgent', pendingCount > 0);
+                    timerBtn.classList.toggle('is-active', pendingCount === 0 && isTimed);
+                    timerBadge.textContent = stats.timerBadge || 'Ilimitado';
+                }
+
+                var wmBtn = $('btnAdminWatermark');
+                var wmBadge = $('adminWatermarkBadge');
+                var wmBox = $('adminWatermarkOpacityBox');
+                var wmRange = $('adminWmOpacityRange');
+                var wmLighter = $('btnAdminWmLighter');
+                var wmDarker = $('btnAdminWmDarker');
+                var wmOn = isWatermarkEnabled();
+                var wmOp = getWatermarkOpacity();
+                var wmPct = Math.round(wmOp * 100);
+                if (wmBtn && wmBadge) {
+                    wmBtn.classList.toggle('is-inactive', !wmOn);
+                    wmBadge.textContent = wmOn ? (wmPct + '%') : 'Inactiva';
+                    wmBtn.title = wmOn
+                        ? ('Marca de agua activada al ' + wmPct + '%. Clic para desactivarla.')
+                        : 'Marca de agua DESACTIVADA. Clic para activarla.';
+                }
+                if (wmBox) {
+                    wmBox.style.display = wmOn ? 'inline-flex' : 'none';
+                }
+                var isDraggingWmRange = !!(document.activeElement && document.activeElement.id === 'adminWmOpacityRange');
+                if (wmRange && !isDraggingWmRange) {
+                    wmRange.value = String(wmPct);
+                }
+                if (wmLighter) {
+                    wmLighter.disabled = !wmOn || wmOp <= 0.06;
+                }
+                if (wmDarker) {
+                    wmDarker.disabled = !wmOn || wmOp >= 0.85;
+                }
+
+                var copyBtn = $('btnAdminCopyLink');
+                var copyLbl = $('adminCopyLinkLabel');
+                var copyIcon = $('adminCopyLinkIcon');
+                if (copyBtn && copyLbl) {
+                    var isCopied = !!stats.copied;
+                    var isMinting = !!stats.mintingShareLink;
+                    copyBtn.disabled = isMinting;
+                    copyBtn.classList.toggle('is-copied', isCopied);
+                    if (copyIcon) {
+                        copyIcon.className = isCopied ? 'fa fa-check' : 'fa fa-copy';
+                    }
+                    copyLbl.textContent = stats.copyLinkLabel || (isCopied ? 'Copiado' : 'Copiar mi link');
+                }
             }
 
             function syncAdminButtonVisibility() {
@@ -4849,10 +5144,14 @@
                             b.classList.toggle('active', b.dataset.imgFilter === 'all');
                         });
                     }
-                    try { sessionStorage.removeItem(STORAGE_ADMIN_KEY); } catch (e) {}
+                    if (isRunningTopWindow() || hostAuthContext.received) {
+                        try { sessionStorage.removeItem(STORAGE_ADMIN_KEY); } catch (e) {}
+                    }
                     if (state.isAdmin) {
                         setAdminState(false);
                     }
+                } else {
+                    syncAdminBarToolbarState();
                 }
             }
 
@@ -5087,9 +5386,14 @@
                 ta.style.opacity = '0';
                 document.body.appendChild(ta);
                 ta.select();
-                try { document.execCommand('copy'); } catch (e) {}
+                var copiedOk = false;
+                try { copiedOk = !!document.execCommand('copy'); } catch (e) {}
                 document.body.removeChild(ta);
-                showToast(successMsg || 'Copiado al portapapeles.', 'success');
+                if (copiedOk) {
+                    showToast(successMsg || 'Copiado al portapapeles.', 'success');
+                } else {
+                    showToast('No se pudo copiar automáticamente; copia el enlace manualmente.', 'error');
+                }
             }
 
             function buildShareFilterParamsString() {
@@ -6261,6 +6565,9 @@
                     b.classList.toggle('active', b.dataset.imgFilter === mode);
                 });
                 renderCatalog();
+                if (active) {
+                    syncAdminBarToolbarState();
+                }
             }
 
             function formatGuatemalaPhoneDisplay(rawPhone) {
@@ -6654,9 +6961,38 @@
                 window.addEventListener('message', function (ev) {
                     if (ev.origin !== window.location.origin) return;
                     var msg = ev.data;
-                    if (!msg || msg.type !== 'OLAM_CATALOG_AUTH') return;
+                    if (!msg || !msg.type) return;
+                    if (msg.type === 'OLAM_CATALOG_COPY_LINK_RESULT') {
+                        if (!canUseAdminButton()) return;
+                        if (msg.ok && msg.url) {
+                            if (!msg.clipboardCopiedInParent) {
+                                copyTextToClipboard(msg.url, msg.message || 'Enlace público copiado.');
+                            } else {
+                                showToast(msg.message || 'Enlace público copiado.', 'success');
+                            }
+                            var copyBtn = $('btnAdminCopyLink');
+                            var copyLbl = $('adminCopyLinkLabel');
+                            var copyIcon = $('adminCopyLinkIcon');
+                            if (copyBtn && copyLbl) {
+                                copyBtn.classList.add('is-copied');
+                                if (copyIcon) copyIcon.className = 'fa fa-check';
+                                copyLbl.textContent = 'Copiado';
+                                clearTimeout(adminCopyFeedbackTimer);
+                                adminCopyFeedbackTimer = setTimeout(function () {
+                                    syncAdminBarToolbarState();
+                                }, 3000);
+                            }
+                        } else if (msg.error) {
+                            showToast(msg.error, 'error');
+                        }
+                        return;
+                    }
+                    if (msg.type !== 'OLAM_CATALOG_AUTH') return;
                     hostAuthContext.received = true;
                     hostAuthContext.allowAdmin = !!msg.allowAdmin;
+                    if (msg.adminToolbarStats && typeof msg.adminToolbarStats === 'object') {
+                        hostAuthContext.adminToolbarStats = msg.adminToolbarStats;
+                    }
                     if (msg.allVisibilityConfig && typeof msg.allVisibilityConfig === 'object') {
                         hostAuthContext.cachedVisibilityConfig = msg.allVisibilityConfig;
                     }
@@ -6725,13 +7061,14 @@
                                 ? normalizeWatermarkOpacity(msg.shareFilterPrefs.watermarkOpacity)
                                 : null));
                     var wmAuthChanged = (incomingWmAuth !== null && sharedScope.watermarkEnabled !== incomingWmAuth);
-                    var wmOpChanged = (incomingWmOp !== null && Math.abs(getWatermarkOpacity() - incomingWmOp) > 0.005);
+                    var isDraggingWmSlider = !!(document.activeElement && document.activeElement.id === 'adminWmOpacityRange');
+                    var wmOpChanged = (!isDraggingWmSlider && incomingWmOp !== null && Math.abs(getWatermarkOpacity() - incomingWmOp) > 0.005);
                     if (incomingWmAuth !== null) {
                         sharedScope.watermarkEnabled = incomingWmAuth;
                         setCachedWatermarkEnabled(incomingWmAuth);
                         if (incomingWmAuth) ensureWatermarkLogoLoaded();
                     }
-                    if (incomingWmOp !== null) {
+                    if (!isDraggingWmSlider && incomingWmOp !== null) {
                         sharedScope.watermarkOpacity = incomingWmOp;
                         setCachedWatermarkOpacity(incomingWmOp);
                     }
@@ -6787,6 +7124,14 @@
                         redrawAllWatermarkCanvases();
                     }
                     syncAdminButtonVisibility();
+                    if (canUseAdminButton() && !state.isAdmin) {
+                        try {
+                            if (sessionStorage.getItem(STORAGE_ADMIN_KEY) === '1') {
+                                setAdminState(true);
+                            }
+                        } catch (eAdm) {}
+                    }
+                    syncAdminBarToolbarState();
                     applyStoreBranding();
                     if ($('modConfig') && $('modConfig').classList.contains('open')) {
                         renderSellersConfigList();
@@ -6797,7 +7142,9 @@
                     if (canUseAdminButton() && sessionStorage.getItem(STORAGE_ADMIN_KEY) === '1') {
                         setAdminState(true);
                     } else {
-                        sessionStorage.removeItem(STORAGE_ADMIN_KEY);
+                        if (isRunningTopWindow()) {
+                            sessionStorage.removeItem(STORAGE_ADMIN_KEY);
+                        }
                         renderCatalog();
                     }
                 } catch (e) {
@@ -7373,6 +7720,138 @@
                         try {
                             if (window.parent && window.parent !== window) {
                                 window.parent.postMessage({ type: 'OLAM_CATALOG_OPEN_LOGS' }, window.location.origin);
+                            }
+                        } catch (e) {}
+                    });
+                }
+
+                if ($('btnAdminTelemarketing')) {
+                    $('btnAdminTelemarketing').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        try {
+                            if (window.parent && window.parent !== window) {
+                                window.parent.postMessage({ type: 'OLAM_CATALOG_OPEN_TELEMARKETING' }, window.location.origin);
+                            }
+                        } catch (e) {}
+                    });
+                }
+
+                if ($('btnAdminPrices')) {
+                    $('btnAdminPrices').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        try {
+                            if (window.parent && window.parent !== window) {
+                                window.parent.postMessage({ type: 'OLAM_CATALOG_OPEN_PRICES' }, window.location.origin);
+                            }
+                        } catch (e) {}
+                    });
+                }
+
+                if ($('btnAdminControlVisibility')) {
+                    $('btnAdminControlVisibility').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        try {
+                            if (window.parent && window.parent !== window) {
+                                window.parent.postMessage({ type: 'OLAM_CATALOG_OPEN_VISIBILITY' }, window.location.origin);
+                            }
+                        } catch (e) {}
+                    });
+                }
+
+                if ($('btnAdminTimer')) {
+                    $('btnAdminTimer').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        try {
+                            if (window.parent && window.parent !== window) {
+                                window.parent.postMessage({ type: 'OLAM_CATALOG_OPEN_TIMER' }, window.location.origin);
+                            }
+                        } catch (e) {}
+                    });
+                }
+
+                if ($('btnAdminWatermark')) {
+                    $('btnAdminWatermark').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        var nextEnabled = !isWatermarkEnabled();
+                        sharedScope.watermarkEnabled = nextEnabled;
+                        setCachedWatermarkEnabled(nextEnabled);
+                        if (nextEnabled) ensureWatermarkLogoLoaded();
+                        syncAdminBarToolbarState();
+                        renderCatalog();
+                        showToast(nextEnabled ? 'Marca de agua activada.' : 'Marca de agua desactivada.', 'success');
+                        try {
+                            if (window.parent && window.parent !== window) {
+                                window.parent.postMessage({ type: 'OLAM_CATALOG_TOGGLE_WATERMARK' }, window.location.origin);
+                            }
+                        } catch (e) {}
+                    });
+                }
+
+                var wmSliderRedrawTimer = null;
+                function applyLocalWatermarkOpacityChange(nextOpacity, persistCloud) {
+                    var cleanOp = normalizeWatermarkOpacity(nextOpacity);
+                    sharedScope.watermarkEnabled = true;
+                    sharedScope.watermarkOpacity = cleanOp;
+                    setCachedWatermarkEnabled(true);
+                    setCachedWatermarkOpacity(cleanOp);
+                    ensureWatermarkLogoLoaded();
+                    syncAdminBarToolbarState();
+                    clearTimeout(wmSliderRedrawTimer);
+                    if (persistCloud) {
+                        redrawAllWatermarkCanvases();
+                    } else {
+                        wmSliderRedrawTimer = setTimeout(function () {
+                            redrawAllWatermarkCanvases();
+                        }, 75);
+                    }
+                    try {
+                        if (window.parent && window.parent !== window) {
+                            window.parent.postMessage({
+                                type: persistCloud ? 'OLAM_CATALOG_SET_WATERMARK_OPACITY' : 'OLAM_CATALOG_PREVIEW_WATERMARK_OPACITY',
+                                opacity: cleanOp
+                            }, window.location.origin);
+                        }
+                    } catch (e) {}
+                }
+
+                if ($('btnAdminWmLighter')) {
+                    $('btnAdminWmLighter').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        var nextOp = normalizeWatermarkOpacity(getWatermarkOpacity() - 0.08);
+                        applyLocalWatermarkOpacityChange(nextOp, true);
+                        showToast('Marca de agua más clara (' + Math.round(nextOp * 100) + '%).', 'success');
+                    });
+                }
+
+                if ($('btnAdminWmDarker')) {
+                    $('btnAdminWmDarker').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        var nextOp = normalizeWatermarkOpacity(getWatermarkOpacity() + 0.08);
+                        applyLocalWatermarkOpacityChange(nextOp, true);
+                        showToast('Marca de agua más oscura (' + Math.round(nextOp * 100) + '%).', 'success');
+                    });
+                }
+
+                if ($('adminWmOpacityRange')) {
+                    $('adminWmOpacityRange').addEventListener('input', function () {
+                        if (!canUseAdminButton()) return;
+                        var nextOp = normalizeWatermarkOpacity(Number(this.value) / 100);
+                        applyLocalWatermarkOpacityChange(nextOp, false);
+                    });
+                    $('adminWmOpacityRange').addEventListener('change', function () {
+                        if (!canUseAdminButton()) return;
+                        var nextOp = normalizeWatermarkOpacity(Number(this.value) / 100);
+                        applyLocalWatermarkOpacityChange(nextOp, true);
+                        showToast('Intensidad de marca de agua guardada al ' + Math.round(nextOp * 100) + '%.', 'success');
+                    });
+                }
+
+                if ($('btnAdminCopyLink')) {
+                    $('btnAdminCopyLink').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        try {
+                            if (window.parent && window.parent !== window) {
+                                window.parent.postMessage({ type: 'OLAM_CATALOG_COPY_LINK' }, window.location.origin);
                             }
                         } catch (e) {}
                     });
