@@ -616,3 +616,160 @@ export function exportVisitasToExcel(record) {
     console.log('Excel generado:', fileName);
   }
 }
+
+/**
+ * Export Viaticos history to PDF
+ */
+export function exportViaticosToPDF(record) {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let yPosition = 20;
+
+  if (LOGO_DATA_URI) {
+    try {
+      doc.addImage(LOGO_DATA_URI, 'PNG', 14, 10, 22, 22);
+    } catch (err) {
+      console.warn('Error agregando logo al PDF:', err);
+    }
+  }
+
+  doc.setFontSize(16);
+  doc.setFont(undefined, 'bold');
+  doc.text('Control de Viáticos y Supervisión', pageWidth / 2, yPosition, { align: 'center' });
+  yPosition += 10;
+
+  doc.setFontSize(10);
+  doc.setFont(undefined, 'normal');
+  doc.text(`Fecha de Creación: ${formatDate(record.fecha_creacion)}`, 14, yPosition);
+  yPosition += 14;
+
+  const list = record?.datos?.viaticos || [];
+  let grandTotal = 0;
+  list.forEach((v, index) => {
+    if (yPosition > 265) {
+      doc.addPage();
+      yPosition = 20;
+    }
+    const montoNum = parseFloat(v.monto) || 0;
+    grandTotal += montoNum;
+    doc.setFont(undefined, 'bold');
+    doc.text(`${v.no || index + 1}. ${v.vendedor || 'Sin vendedor'} — ${v.fecha || ''}`, 14, yPosition);
+    yPosition += 5;
+    doc.setFont(undefined, 'normal');
+    doc.text(`   Gira: ${v.gira || '-'}   |   Monto: Q${montoNum.toFixed(2)}`, 14, yPosition);
+    yPosition += 7;
+  });
+
+  if (yPosition > 270) {
+    doc.addPage();
+    yPosition = 20;
+  }
+  doc.setFontSize(11);
+  doc.setFont(undefined, 'bold');
+  doc.text(`GRAN TOTAL: Q${grandTotal.toFixed(2)}`, 14, yPosition + 4);
+
+  const fileName = `Control_Viaticos_${formatDate(record.fecha_creacion).replace(/\//g, '-')}.pdf`;
+  doc.save(fileName);
+}
+
+/**
+ * Export Viaticos history to Excel
+ */
+export function exportViaticosToExcel(record) {
+  const list = record?.datos?.viaticos || [];
+  const rows = list.map((item, idx) => ({
+    'No.': item.no || idx + 1,
+    'Fecha': item.fecha || '',
+    'Vendedor': item.vendedor || '',
+    'Gira': item.gira || '',
+    'Monto Viáticos (Q)': (parseFloat(item.monto) || 0).toFixed(2)
+  }));
+  const total = list.reduce((sum, item) => sum + (parseFloat(item.monto) || 0), 0);
+  rows.push({ 'No.': '', 'Fecha': '', 'Vendedor': '', 'Gira': 'TOTAL', 'Monto Viáticos (Q)': total.toFixed(2) });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 26 }, { wch: 36 }, { wch: 18 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Control Viaticos');
+  const fileName = `Control_Viaticos_${formatDate(record.fecha_creacion).replace(/\//g, '-')}.xlsx`;
+  XLSX.writeFile(wb, fileName);
+}
+
+/**
+ * Export Comisiones history to PDF
+ */
+export function exportComisionesToPDF(record) {
+  const doc = new jsPDF({ orientation: 'landscape' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let yPosition = 20;
+
+  if (LOGO_DATA_URI) {
+    try {
+      doc.addImage(LOGO_DATA_URI, 'PNG', 14, 10, 22, 22);
+    } catch (err) {
+      console.warn('Error agregando logo al PDF:', err);
+    }
+  }
+
+  doc.setFontSize(16);
+  doc.setFont(undefined, 'bold');
+  doc.text('Historial de Comisiones', pageWidth / 2, yPosition, { align: 'center' });
+  yPosition += 10;
+
+  doc.setFontSize(10);
+  doc.setFont(undefined, 'normal');
+  doc.text(`Fecha de Creación: ${formatDate(record.fecha_creacion)}`, 14, yPosition);
+  yPosition += 14;
+
+  const list = record?.datos?.comisiones || [];
+  list.forEach((c, idx) => {
+    if (yPosition > 185) {
+      doc.addPage();
+      yPosition = 20;
+    }
+    doc.setFont(undefined, 'bold');
+    doc.text(`${c.no || idx + 1}. ${c.vendedor || 'Sin vendedor'} — Fecha: ${c.fecha || ''}`, 14, yPosition);
+    yPosition += 5;
+    doc.setFont(undefined, 'normal');
+    doc.text(
+      `   Anticipo: Q${c.anticipo || '0'} | Comisiones: Q${c.comisiones || '0'} | Bono: Q${c.bonoIngreso || '0'} | Desc. IVA: Q${c.descuentoIVA || '0'} | Desc. ISR: Q${c.descuentoISR || '0'} | Obs: ${c.observaciones || '-'}`,
+      14,
+      yPosition
+    );
+    yPosition += 7;
+  });
+
+  const fileName = `Comisiones_${formatDate(record.fecha_creacion).replace(/\//g, '-')}.pdf`;
+  doc.save(fileName);
+}
+
+/**
+ * Export Comisiones history to Excel
+ */
+export function exportComisionesToExcel(record) {
+  const list = record?.datos?.comisiones || [];
+  const rows = list.map((c, idx) => ({
+    'No.': c.no || idx + 1,
+    'Fecha': c.fecha || '',
+    'Vendedor': c.vendedor || '',
+    'Anticipo': (parseFloat(c.anticipo) || 0).toFixed(2),
+    'Comisiones': (parseFloat(c.comisiones) || 0).toFixed(2),
+    'Descuento IVA': (parseFloat(c.descuentoIVA) || 0).toFixed(2),
+    'Desc. Seguro Vehículos': (parseFloat(c.descuentoSeguroVehiculos) || 0).toFixed(2),
+    'Descuento ISR': (parseFloat(c.descuentoISR) || 0).toFixed(2),
+    'Bono Ingreso': (parseFloat(c.bonoIngreso) || 0).toFixed(2),
+    'Desc. Celular Servicio': (parseFloat(c.descuentoCelularServicio) || 0).toFixed(2),
+    'Desc. Cuentas Incobrables': (parseFloat(c.descuentoCuentasIncobrables) || 0).toFixed(2),
+    'Desc. Compras Personales': (parseFloat(c.descuentoComprasPersonales) || 0).toFixed(2),
+    'Desc. Prést. Vehículo': (parseFloat(c.descuentoPrestVehiculo) || 0).toFixed(2),
+    'Anticipos (Préstamo)': (parseFloat(c.anticiposPrestamo) || 0).toFixed(2),
+    'Descuentos Varios': (parseFloat(c.descuentosVarios) || 0).toFixed(2),
+    'Observaciones': c.observaciones || ''
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Comisiones');
+  const fileName = `Comisiones_${formatDate(record.fecha_creacion).replace(/\//g, '-')}.xlsx`;
+  XLSX.writeFile(wb, fileName);
+}

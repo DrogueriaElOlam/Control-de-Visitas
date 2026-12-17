@@ -28,13 +28,16 @@ import VendorEvaluationForm from './VendorEvaluationForm';
 import DailySupervisionForm from './DailySupervisionForm';
 import { loadModuleRecoveryState, saveModuleRecoveryState } from '../lib/crashRecovery';
 
-export default function SupervisionForm({ currentUser = null, autoAuth = true, onOpenTiendaModal = null }) {
+export default function SupervisionForm({ currentUser = null, autoAuth = true, onOpenTiendaModal = null, standaloneSection = null }) {
   const savedSupUi = loadModuleRecoveryState('supervision_form_ui', currentUser) || {};
   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(autoAuth || currentUser?.role === 'admin'));
   const [activeSection, setActiveSection] = useState(() => savedSupUi.activeSection || 'todos');
   useEffect(() => {
-    saveModuleRecoveryState('supervision_form_ui', { activeSection }, currentUser);
-  }, [activeSection, currentUser]);
+    if (!standaloneSection) {
+      saveModuleRecoveryState('supervision_form_ui', { activeSection }, currentUser);
+    }
+  }, [activeSection, currentUser, standaloneSection]);
+  const effectiveSection = standaloneSection || activeSection;
   const [password, setPassword] = useState('');
   const [viaticos, setViaticos] = useState([]);
   const [recibos, setRecibos] = useState([]);
@@ -1154,10 +1157,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
     try {
       await saveViaticosToHistory(viaticos);
       console.log('Viáticos guardados exitosamente en historial');
-      alert('Viáticos guardados exitosamente en el historial');
+      alert('Viáticos guardados exitosamente en Supabase y en el historial.');
     } catch (error) {
       console.error('Error al guardar viáticos en historial:', error);
-      alert('Error al guardar en el historial. Por favor, intente de nuevo.');
+      alert('Error al guardar en Supabase: ' + (error?.message || 'Por favor, intente de nuevo.'));
     }
   };
 
@@ -1174,10 +1177,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
     try {
       await saveRecibosToHistory(viaticos, recibos);
       console.log('Recibos guardados exitosamente en historial');
-      alert('Control de Recibos guardado exitosamente en el historial');
+      alert('Control de Recibos guardado exitosamente en Supabase y en el historial.');
     } catch (error) {
       console.error('Error al guardar recibos en historial:', error);
-      alert('Error al guardar en el historial. Por favor, intente de nuevo.');
+      alert('Error al guardar en Supabase: ' + (error?.message || 'Por favor, intente de nuevo.'));
     }
   };
 
@@ -1194,10 +1197,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
     try {
       await saveComisionesToHistory(comisiones);
       console.log('Comisiones guardadas exitosamente en historial');
-      alert('Historial de Comisiones guardado exitosamente');
+      alert('Historial de Comisiones guardado exitosamente en Supabase.');
     } catch (error) {
       console.error('Error al guardar comisiones en historial:', error);
-      alert('Error al guardar en el historial. Por favor, intente de nuevo.');
+      alert('Error al guardar en Supabase: ' + (error?.message || 'Por favor, intente de nuevo.'));
     }
   };
 
@@ -1214,10 +1217,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
     try {
       await saveEvaluacionesToHistory(evaluaciones);
       console.log('Evaluaciones guardadas exitosamente en historial');
-      alert('Evaluaciones de Vendedor guardadas exitosamente en el historial');
+      alert('Evaluaciones de Vendedor guardadas exitosamente en Supabase y en el historial.');
     } catch (error) {
       console.error('Error al guardar evaluaciones en historial:', error);
-      alert('Error al guardar en el historial. Por favor, intente de nuevo.');
+      alert('Error al guardar en Supabase: ' + (error?.message || 'Por favor, intente de nuevo.'));
     }
   };
 
@@ -1234,10 +1237,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
     try {
       await saveVisitasToHistory(visitas);
       console.log('Visitas guardadas exitosamente en historial');
-      alert('Visitas Proveedores guardadas exitosamente en el historial');
+      alert('Visitas Proveedores guardadas exitosamente en Supabase y en el historial.');
     } catch (error) {
       console.error('Error al guardar visitas en historial:', error);
-      alert('Error al guardar en el historial. Por favor, intente de nuevo.');
+      alert('Error al guardar en Supabase: ' + (error?.message || 'Por favor, intente de nuevo.'));
     }
   };
 
@@ -1307,8 +1310,9 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 py-4 px-2 sm:px-4 lg:px-8 rounded-2xl">
+    <div className={standaloneSection ? 'w-full' : 'min-h-screen bg-gray-50 dark:bg-slate-900 py-4 px-2 sm:px-4 lg:px-8 rounded-2xl'}>
       {/* Barra Superior de Navegación del Apartado de Supervisión (Administrador) */}
+      {!standaloneSection && (
       <div className="max-w-full mx-auto mb-6 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl shadow-xl border border-blue-700/50 p-4 sm:p-5 text-white">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
@@ -1377,16 +1381,17 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
           })}
         </div>
       </div>
+      )}
 
       {/* Sexta Vista Opcional: Supervisión Diaria por Equipos */}
-      {activeSection === 'diaria' && (
+      {effectiveSection === 'diaria' && (
         <div className="max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden mb-8">
-          <DailySupervisionForm currentUser={currentUser} autoAuth={true} />
+          <DailySupervisionForm currentUser={currentUser} autoAuth={true} hideLogout={Boolean(standaloneSection)} />
         </div>
       )}
 
       {/* ====== PRIMERA PLANTILLA: CONTROL DE VIÁTICOS Y SUPERVISIÓN ====== */}
-      {(activeSection === 'todos' || activeSection === 'viaticos') && (
+      {(effectiveSection === 'todos' || effectiveSection === 'viaticos') && (
       <div className="max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden">
         {/* Header con logo y título institucional */}
         <div className="bg-white p-4 sm:p-6 border-b">
@@ -1694,8 +1699,8 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
       )}
 
       {/* ====== SEGUNDA PLANTILLA: CONTROL DE RECIBOS DE CAJA ====== */}
-      {(activeSection === 'todos' || activeSection === 'recibos') && (
-      <div className="max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden mt-8">
+      {(effectiveSection === 'todos' || effectiveSection === 'recibos') && (
+      <div className={`max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
         {/* Header del segundo formulario */}
         <div className="bg-white p-4 sm:p-6 border-b">
           <div className="flex items-start justify-between mb-4">
@@ -1997,8 +2002,8 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
       )}
 
       {/* ====== TERCERA PLANTILLA: EVALUACIÓN DE VENDEDOR ====== */}
-      {(activeSection === 'todos' || activeSection === 'evaluaciones') && (
-      <div className="max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden mt-8">
+      {(effectiveSection === 'todos' || effectiveSection === 'evaluaciones') && (
+      <div className={`max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
         {/* Header del tercer formulario */}
         <div className="bg-white p-4 sm:p-6 border-b">
           <div className="flex items-start justify-between mb-4">
@@ -2173,8 +2178,8 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
       )}
 
       {/* ====== CUARTA PLANTILLA: VISITAS PROVEEDORES ====== */}
-      {(activeSection === 'todos' || activeSection === 'visitas') && (
-      <div className="max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden mt-8">
+      {(effectiveSection === 'todos' || effectiveSection === 'visitas') && (
+      <div className={`max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
         {/* Header del cuarto formulario */}
         <div className="bg-white p-4 sm:p-6 border-b">
           <div className="flex items-start justify-between mb-4">
@@ -2459,8 +2464,8 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
       )}
 
       {/* ====== QUINTA PLANTILLA: HISTORIAL DE COMISIONES ====== */}
-      {(activeSection === 'todos' || activeSection === 'comisiones') && (
-      <div className="max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden mt-8">
+      {(effectiveSection === 'todos' || effectiveSection === 'comisiones') && (
+      <div className={`max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
         {/* Header del cuarto formulario */}
         <div className="bg-white p-4 sm:p-6 border-b">
           <div className="flex items-start justify-between mb-4">
@@ -2995,149 +3000,27 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* ====== MODALES ====== */}
 
-      {/* Modal de Historial de Viáticos */}
+      {/* Modal de Historial en Supabase de Viáticos */}
       {showHistorialViaticos && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b bg-cyan-50">
-              <h3 className="text-2xl font-bold text-cyan-700 flex items-center gap-2">
-                <History className="w-6 h-6" />
-                Historial de Viáticos
-              </h3>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Fecha Inicio
-                  </label>
-                  <input
-                    type="date"
-                    value={fechaInicio}
-                    onChange={(e) => setFechaInicio(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Fecha Fin
-                  </label>
-                  <input
-                    type="date"
-                    value={fechaFin}
-                    onChange={(e) => setFechaFin(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="bg-blue-50 p-4 rounded-lg">
-                <p className="text-sm text-gray-700">
-                  <span className="font-semibold">Registros totales:</span> {viaticos.length}
-                </p>
-                <p className="text-sm text-gray-700 mt-1">
-                  <span className="font-semibold">Registros filtrados:</span> {filtrarPorFecha(viaticos).length}
-                </p>
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={exportarHistorialViaticos}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all shadow-md font-semibold"
-                >
-                  <Download className="w-5 h-5" />
-                  Exportar Historial
-                </button>
-                <button
-                  onClick={() => {
-                    setShowHistorialViaticos(false);
-                    setFechaInicio('');
-                    setFechaFin('');
-                  }}
-                  className="px-6 py-3 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-all shadow-md font-semibold"
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <SupervisionHistory
+          initialType="viaticos"
+          title="Historial en la Nube — Control de Viáticos"
+          onClose={() => setShowHistorialViaticos(false)}
+        />
       )}
 
-      {/* Modal de Historial de Recibos */}
+      {/* Modal de Historial en Supabase de Recibos */}
       {showHistorialRecibos && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b bg-cyan-50">
-              <h3 className="text-2xl font-bold text-cyan-700 flex items-center gap-2">
-                <History className="w-6 h-6" />
-                Historial de Recibos de Caja
-              </h3>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Fecha Inicio
-                  </label>
-                  <input
-                    type="date"
-                    value={fechaInicio}
-                    onChange={(e) => setFechaInicio(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Fecha Fin
-                  </label>
-                  <input
-                    type="date"
-                    value={fechaFin}
-                    onChange={(e) => setFechaFin(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="bg-blue-50 p-4 rounded-lg">
-                <p className="text-sm text-gray-700">
-                  <span className="font-semibold">Registros totales:</span> {recibos.length}
-                </p>
-                <p className="text-sm text-gray-700 mt-1">
-                  <span className="font-semibold">Registros filtrados:</span> {filtrarPorFecha(recibos).length}
-                </p>
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={exportarHistorialRecibos}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all shadow-md font-semibold"
-                >
-                  <Download className="w-5 h-5" />
-                  Exportar Historial
-                </button>
-                <button
-                  onClick={() => {
-                    setShowHistorialRecibos(false);
-                    setFechaInicio('');
-                    setFechaFin('');
-                  }}
-                  className="px-6 py-3 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-all shadow-md font-semibold"
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <SupervisionHistory
+          initialType="recibos"
+          title="Historial en la Nube — Control de Recibos de Caja"
+          onClose={() => setShowHistorialRecibos(false)}
+        />
       )}
 
       {/* Modal de Gestión de Vendedores */}
       {showGestionVendedores && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9995] p-4">
           <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b bg-orange-50">
               <h3 className="text-2xl font-bold text-orange-700 flex items-center gap-2">
@@ -3202,7 +3085,7 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* Modal de Gestión de Giras */}
       {showGestionGiras && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9995] p-4">
           <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b bg-teal-50">
               <h3 className="text-2xl font-bold text-teal-700 flex items-center gap-2">
@@ -3268,6 +3151,8 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
       {/* Modal de Historial de Evaluaciones */}
       {showHistorialEvaluaciones && (
         <SupervisionHistory 
+          initialType="evaluaciones"
+          title="Historial en la Nube — Evaluación de Vendedor"
           onClose={() => setShowHistorialEvaluaciones(false)} 
           onEdit={handleEditEvaluation}
         />
@@ -3276,6 +3161,8 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
       {/* Modal de Historial General */}
       {showHistorialGeneral && (
         <SupervisionHistory 
+          initialType="todos"
+          title="Historial General de Supervisión"
           onClose={() => setShowHistorialGeneral(false)} 
           onEdit={handleEditEvaluation}
         />
@@ -3283,7 +3170,7 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* Modal de Gestión de Rutas */}
       {showGestionRutas && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9995] p-4">
           <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b bg-pink-50">
               <h3 className="text-2xl font-bold text-pink-700 flex items-center gap-2">
@@ -3344,315 +3231,22 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
         </div>
       )}
 
-      {/* Modal de Historial de Visitas Proveedores */}
+      {/* Modal de Historial en Supabase de Visitas Proveedores */}
       {showHistorialVisitas && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b bg-cyan-50">
-              <h3 className="text-2xl font-bold text-cyan-700 flex items-center gap-2">
-                <History className="w-6 h-6" />
-                Historial de Visitas Proveedores
-              </h3>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Fecha Inicio
-                  </label>
-                  <input
-                    type="date"
-                    value={fechaInicio}
-                    onChange={(e) => setFechaInicio(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Fecha Fin
-                  </label>
-                  <input
-                    type="date"
-                    value={fechaFin}
-                    onChange={(e) => setFechaFin(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Filtrar por Proveedor
-                  </label>
-                  <input
-                    type="text"
-                    value={filtroProveedor}
-                    onChange={(e) => setFiltroProveedor(e.target.value)}
-                    placeholder="Nombre del proveedor"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="bg-blue-50 p-4 rounded-lg">
-                <p className="text-sm text-gray-700">
-                  <span className="font-semibold">Registros totales:</span> {visitas.length}
-                </p>
-                <p className="text-sm text-gray-700 mt-1">
-                  <span className="font-semibold">Registros filtrados:</span> {filtrarVisitas().length}
-                </p>
-              </div>
-
-              {/* Lista de visitas filtradas */}
-              <div className="max-h-96 overflow-y-auto border rounded-lg">
-                {filtrarVisitas().length > 0 ? (
-                  <table className="w-full border-collapse">
-                    <thead className="sticky top-0 bg-blue-100">
-                      <tr>
-                        <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700 text-sm">
-                          Fecha
-                        </th>
-                        <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700 text-sm">
-                          Proveedor
-                        </th>
-                        <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700 text-sm">
-                          Representante
-                        </th>
-                        <th className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-700 text-sm">
-                          Teléfono
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filtrarVisitas().map((visita) => (
-                        <tr key={visita.id} className="hover:bg-gray-50">
-                          <td className="border border-gray-300 px-3 py-2 text-sm">
-                            {visita.fechaVisita}
-                          </td>
-                          <td className="border border-gray-300 px-3 py-2 text-sm">
-                            {visita.proveedor}
-                          </td>
-                          <td className="border border-gray-300 px-3 py-2 text-sm">
-                            {visita.representante}
-                          </td>
-                          <td className="border border-gray-300 px-3 py-2 text-sm">
-                            {visita.telefono || 'N/A'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <div className="text-center py-8 text-gray-500">
-                    No hay visitas que coincidan con los filtros aplicados
-                  </div>
-                )}
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={exportarHistorialVisitas}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all shadow-md font-semibold"
-                >
-                  <Download className="w-5 h-5" />
-                  Exportar Historial
-                </button>
-                <button
-                  onClick={() => {
-                    setShowHistorialVisitas(false);
-                    setFechaInicio('');
-                    setFechaFin('');
-                    setFiltroProveedor('');
-                  }}
-                  className="px-6 py-3 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-all shadow-md font-semibold"
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <SupervisionHistory
+          initialType="visitas"
+          title="Historial en la Nube — Visitas Proveedores"
+          onClose={() => setShowHistorialVisitas(false)}
+        />
       )}
 
-      {/* Modal de Historial de Comisiones */}
+      {/* Modal de Historial en Supabase de Comisiones */}
       {showHistorialComisiones && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b bg-cyan-50">
-              <h3 className="text-2xl font-bold text-cyan-700 flex items-center gap-2">
-                <History className="w-6 h-6" />
-                Historial de Comisiones
-              </h3>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Fecha Inicio
-                  </label>
-                  <input
-                    type="date"
-                    value={fechaInicio}
-                    onChange={(e) => setFechaInicio(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Fecha Fin
-                  </label>
-                  <input
-                    type="date"
-                    value={fechaFin}
-                    onChange={(e) => setFechaFin(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="bg-blue-50 p-4 rounded-lg">
-                <p className="text-sm text-gray-700">
-                  <span className="font-semibold">Registros totales:</span> {comisiones.length}
-                </p>
-                <p className="text-sm text-gray-700 mt-1">
-                  <span className="font-semibold">Registros filtrados:</span> {filtrarPorFecha(comisiones).length}
-                </p>
-              </div>
-
-              {/* Lista de comisiones filtradas */}
-              <div className="max-h-96 overflow-y-auto overflow-x-auto border rounded-lg">
-                {filtrarPorFecha(comisiones).length > 0 ? (
-                  <table className="w-full border-collapse">
-                    <thead className="sticky top-0 bg-blue-100">
-                      <tr>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          No.
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Fecha
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Vendedor
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Anticipo
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Comisiones
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Desc. IVA
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Desc. Seg. Veh.
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Desc. ISR
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Bono Ingreso
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Desc. Celular
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Desc. Ctas. Inc.
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Desc. Compras
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Desc. Prest. Veh.
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Ant. (Préstamo)
-                        </th>
-                        <th className="border border-gray-300 px-2 py-2 text-left font-semibold text-gray-700 text-xs">
-                          Desc. Varios
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filtrarPorFecha(comisiones).map((comision) => (
-                        <tr key={comision.id} className="hover:bg-gray-50">
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {comision.no}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {comision.fecha}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {comision.vendedor}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.anticipo)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.comisiones)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.descuentoIVA)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.descuentoSeguroVehiculos)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.descuentoISR)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.bonoIngreso)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.descuentoCelularServicio)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.descuentoCuentasIncobrables)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.descuentoComprasPersonales)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.descuentoPrestVehiculo)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.anticiposPrestamo)}
-                          </td>
-                          <td className="border border-gray-300 px-2 py-2 text-xs">
-                            {formatearMoneda(comision.descuentosVarios)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <p className="text-center text-gray-500 py-8">
-                    No hay comisiones en el rango de fechas seleccionado
-                  </p>
-                )}
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={exportarExcelComisiones}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all shadow-md font-semibold"
-                >
-                  <Download className="w-5 h-5" />
-                  Exportar Historial
-                </button>
-                <button
-                  onClick={() => {
-                    setShowHistorialComisiones(false);
-                    setFechaInicio('');
-                    setFechaFin('');
-                  }}
-                  className="px-6 py-3 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-all shadow-md font-semibold"
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <SupervisionHistory
+          initialType="comisiones"
+          title="Historial en la Nube — Comisiones"
+          onClose={() => setShowHistorialComisiones(false)}
+        />
       )}
     </div>
   );

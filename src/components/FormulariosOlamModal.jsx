@@ -11,13 +11,20 @@ import {
   ExternalLink,
   ChevronRight,
   Maximize2,
-  Shield
+  Shield,
+  Wallet,
+  ClipboardList,
+  Award,
+  Handshake,
+  BadgeDollarSign,
+  Target
 } from 'lucide-react';
 import { isSuperUser } from '../lib/formsPermissions';
 import { loadModuleRecoveryState, saveModuleRecoveryState } from '../lib/crashRecovery';
 
 // Formularios
 import SupervisionForm from './SupervisionForm';
+import DailySupervisionForm from './DailySupervisionForm';
 import { CentralSupervisionView } from './CentralSupervisionModal';
 import AperturaCodigoForm from './AperturaCodigoForm';
 import SolicitudViaticosForm from './SolicitudViaticosForm';
@@ -68,25 +75,47 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
   const isAdmin = currentUser?.role === 'admin' || isSuper;
   const [activeForm, setActiveForm] = useState(() => {
     const allowedPublic = ['apertura', 'viaticos', 'liquidacion-viaticos', 'liquidacion-recibos', 'plantilla-boletas'];
-    const allowedAll = [...allowedPublic, 'supervision', 'supervision-central'];
+    const allowedAdminOnly = [
+      'supervision-central',
+      'sup-viaticos',
+      'sup-recibos',
+      'sup-evaluaciones',
+      'sup-visitas',
+      'sup-comisiones',
+      'sup-diaria'
+    ];
+    const allowedAll = [...allowedPublic, ...allowedAdminOnly];
     try {
       const requested = typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('modal_forms')
         : '';
       if (requested && allowedPublic.includes(requested)) return requested;
-      if (requested && isAdmin && (requested === 'supervision' || requested === 'supervision-central')) return requested;
+      if (requested && isAdmin && allowedAdminOnly.includes(requested)) return requested;
+      if (requested === 'supervision' && isAdmin) return 'sup-viaticos';
     } catch (_) {}
     const restored = loadModuleRecoveryState('formularios_modal', currentUser)?.activeForm;
     if (restored && (isAdmin ? allowedAll.includes(restored) : allowedPublic.includes(restored))) {
       return restored;
     }
-    return isAdmin ? 'supervision' : 'apertura';
+    return isAdmin ? 'supervision-central' : 'apertura';
   });
 
-  // Asegurar que si un vendedor abre el modal, nunca quede en pestañas exclusivas de admin
+  // Asegurar que si un vendedor abre el modal, nunca quede en pestañas exclusivas de admin/supervisión
   useEffect(() => {
-    if (!isAdmin && (activeForm === 'supervision' || activeForm === 'supervision-central')) {
+    const adminOnlyIds = [
+      'supervision',
+      'supervision-central',
+      'sup-viaticos',
+      'sup-recibos',
+      'sup-evaluaciones',
+      'sup-visitas',
+      'sup-comisiones',
+      'sup-diaria'
+    ];
+    if (!isAdmin && adminOnlyIds.includes(activeForm)) {
       setActiveForm('apertura');
+    } else if (isAdmin && activeForm === 'supervision') {
+      setActiveForm('sup-viaticos');
     }
   }, [isAdmin, activeForm]);
 
@@ -98,15 +127,6 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
 
   const formsList = [
     ...(isAdmin ? [
-      {
-        id: 'supervision',
-        name: 'Supervisión (Formularios)',
-        shortName: 'Supervisión',
-        desc: 'Control de Viáticos, Recibos de Caja, Evaluación de Vendedor, Visitas Proveedores, Comisiones y Supervisión Diaria',
-        icon: ShieldCheck,
-        color: 'from-cyan-600 to-blue-700',
-        activeColor: 'bg-cyan-600 text-white shadow-cyan-500/30'
-      },
       {
         id: 'supervision-central',
         name: 'Panel Central de Supervisión',
@@ -161,7 +181,63 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
       icon: Image,
       color: 'from-emerald-600 to-teal-600',
       activeColor: 'bg-emerald-600 text-white shadow-emerald-500/30'
-    }
+    },
+    ...(isAdmin ? [
+      {
+        id: 'sup-viaticos',
+        name: 'Control de Viáticos',
+        shortName: 'Ctrl. Viáticos',
+        desc: 'Registro e historial en Supabase de control de viáticos por vendedor y gira',
+        icon: Wallet,
+        color: 'from-indigo-600 to-blue-700',
+        activeColor: 'bg-indigo-600 text-white shadow-indigo-500/30'
+      },
+      {
+        id: 'sup-recibos',
+        name: 'Control de Recibos de Caja',
+        shortName: 'Ctrl. Recibos',
+        desc: 'Control de correlativos de recibos de caja con historial en la nube',
+        icon: ClipboardList,
+        color: 'from-cyan-600 to-sky-600',
+        activeColor: 'bg-cyan-600 text-white shadow-cyan-500/30'
+      },
+      {
+        id: 'sup-evaluaciones',
+        name: 'Evaluación de Vendedor',
+        shortName: 'Evaluación',
+        desc: 'Evaluación detallada de desempeño de vendedores con exportación PDF y Excel',
+        icon: Award,
+        color: 'from-violet-600 to-purple-700',
+        activeColor: 'bg-violet-600 text-white shadow-violet-500/30'
+      },
+      {
+        id: 'sup-visitas',
+        name: 'Visitas Proveedores',
+        shortName: 'Vis. Proveedores',
+        desc: 'Registro de visitas, representantes y acuerdos con proveedores',
+        icon: Handshake,
+        color: 'from-teal-600 to-emerald-700',
+        activeColor: 'bg-teal-600 text-white shadow-teal-500/30'
+      },
+      {
+        id: 'sup-comisiones',
+        name: 'Historial de Comisiones',
+        shortName: 'Comisiones',
+        desc: 'Cálculo de comisiones, anticipos, bonos y descuentos con historial en Supabase',
+        icon: BadgeDollarSign,
+        color: 'from-fuchsia-600 to-pink-700',
+        activeColor: 'bg-fuchsia-600 text-white shadow-fuchsia-500/30'
+      },
+      {
+        id: 'sup-diaria',
+        name: 'Supervisión Diaria',
+        shortName: 'Sup. Diaria',
+        desc: 'Control diario de puntos de encuentro, metas por equipo, ventas y cobros',
+        icon: Target,
+        color: 'from-sky-600 to-blue-700',
+        activeColor: 'bg-sky-600 text-white shadow-sky-500/30'
+      }
+    ] : [])
   ];
 
   const handleOpenInNewWindow = () => {
@@ -249,8 +325,8 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
         </div>
 
         {/* SELECTOR DE PESTAÑAS (TABS) */}
-        <div className="bg-white dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700/80 px-3 sm:px-6 py-2.5 shrink-0 overflow-x-auto scrollbar-none shadow-xs">
-          <div className="flex items-center gap-2 min-w-max">
+        <div className="bg-white dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700/80 px-3 sm:px-6 py-2.5 shrink-0 overflow-x-auto md:overflow-visible scrollbar-thin shadow-xs">
+          <div className="flex items-center gap-2 min-w-max md:min-w-0 md:flex-wrap">
             {formsList.map((form) => {
               const Icon = form.icon;
               const isActive = activeForm === form.id;
@@ -291,14 +367,7 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
 
             {/* Contenedor Protegido con Error Boundary */}
             <FormsErrorBoundary key={activeForm}>
-              {/* 0. Formularios de Supervisión (Primera Pestaña - Solo Administrador) */}
-              {isAdmin && activeForm === 'supervision' && (
-                <div className="animate-in fade-in duration-150">
-                  <SupervisionForm currentUser={currentUser} autoAuth={true} />
-                </div>
-              )}
-
-              {/* 0.1 Panel Central de Supervisión (Solo Administrador) */}
+              {/* 0.1 Panel Central de Supervisión (Solo Administrador / Supervisión) */}
               {isAdmin && activeForm === 'supervision-central' && (
                 <div className="animate-in fade-in duration-150">
                   <CentralSupervisionView isEmbedded={true} onClose={onClose} />
@@ -337,6 +406,48 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
               {activeForm === 'plantilla-boletas' && (
                 <div className="animate-in fade-in duration-150">
                   <PlantillaBoletas currentUser={currentUser} />
+                </div>
+              )}
+
+              {/* 6. Control de Viáticos (Solo Admin / Supervisión) */}
+              {isAdmin && activeForm === 'sup-viaticos' && (
+                <div className="animate-in fade-in duration-150">
+                  <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="viaticos" />
+                </div>
+              )}
+
+              {/* 7. Control de Recibos de Caja (Solo Admin / Supervisión) */}
+              {isAdmin && activeForm === 'sup-recibos' && (
+                <div className="animate-in fade-in duration-150">
+                  <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="recibos" />
+                </div>
+              )}
+
+              {/* 8. Evaluación de Vendedor (Solo Admin / Supervisión) */}
+              {isAdmin && activeForm === 'sup-evaluaciones' && (
+                <div className="animate-in fade-in duration-150">
+                  <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="evaluaciones" />
+                </div>
+              )}
+
+              {/* 9. Visitas Proveedores (Solo Admin / Supervisión) */}
+              {isAdmin && activeForm === 'sup-visitas' && (
+                <div className="animate-in fade-in duration-150">
+                  <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="visitas" />
+                </div>
+              )}
+
+              {/* 10. Historial de Comisiones (Solo Admin / Supervisión) */}
+              {isAdmin && activeForm === 'sup-comisiones' && (
+                <div className="animate-in fade-in duration-150">
+                  <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="comisiones" />
+                </div>
+              )}
+
+              {/* 11. Supervisión Diaria (Solo Admin / Supervisión) */}
+              {isAdmin && activeForm === 'sup-diaria' && (
+                <div className="animate-in fade-in duration-150">
+                  <DailySupervisionForm currentUser={currentUser} autoAuth={true} hideLogout={true} />
                 </div>
               )}
             </FormsErrorBoundary>

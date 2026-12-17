@@ -248,45 +248,19 @@ export async function getHistoryByType(type, filters = {}) {
   console.log('Obteniendo historial por tipo:', type, filters);
 
   try {
-    let tableName;
-    switch (type) {
-      case 'viaticos':
-        tableName = 'supervision_viaticos_history';
-        break;
-      case 'comisiones':
-        tableName = 'supervision_comisiones_history';
-        break;
-      case 'recibos':
-        tableName = 'supervision_recibos_history';
-        break;
-      case 'evaluaciones':
-        tableName = 'supervision_evaluaciones_history';
-        break;
-      case 'visitas':
-        tableName = 'supervision_visitas_history';
-        break;
-      default:
-        throw new Error(`Tipo de historial no válido: ${type}`);
+    const tableMap = {
+      viaticos: 'supervision_viaticos_history',
+      comisiones: 'supervision_comisiones_history',
+      recibos: 'supervision_recibos_history',
+      evaluaciones: 'supervision_evaluaciones_history',
+      visitas: 'supervision_visitas_history'
+    };
+    const tableName = tableMap[type];
+    if (!tableName) {
+      throw new Error(`Tipo de historial no válido: ${type}`);
     }
 
-    let query = supabase
-      .from(tableName)
-      .select('*')
-      .order('fecha_creacion', { ascending: false });
-
-    if (filters.fechaInicio) {
-      query = query.gte('fecha_creacion', filters.fechaInicio);
-    }
-    if (filters.fechaFin) {
-      query = query.lte('fecha_creacion', filters.fechaFin);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.error(`Error al obtener historial de ${type}:`, error);
-      throw error;
-    }
+    const data = await fetchAllHistoryRows(tableName, filters);
 
     console.log(`Historial de ${type} obtenido:`, data?.length || 0, 'registros');
     return data || [];

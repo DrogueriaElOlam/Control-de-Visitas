@@ -60,7 +60,7 @@ const INITIAL_RECORD = {
   observaciones: ''
 };
 
-export default function DailySupervisionForm({ currentUser = null, autoAuth = true }) {
+export default function DailySupervisionForm({ currentUser = null, autoAuth = true, hideLogout = false }) {
   const [currentDate, setCurrentDate] = useState(() => getLocalDateString());
   const [records, setRecords] = useState({});
   const [history, setHistory] = useState([]);
@@ -141,26 +141,64 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
 
     const fetchSupabaseHistory = async () => {
       try {
-        const { data, error } = await supabase
-          .from('daily_supervision_history')
-          .select('*')
-          .order('date', { ascending: false });
+        const allCloudRows = [];
+        const pageSize = 1000;
+        let from = 0;
+        let hasMore = true;
 
-        if (!error && data) {
-          const supabaseHistory = data.map(d => d.datos);
-          setHistory(supabaseHistory);
-          localStorage.setItem('dailySupervisionHistory', JSON.stringify(supabaseHistory));
-          
-          // Refresh current date record if needed
-          const todayStr = getLocalDateString();
-          const existingEntry = supabaseHistory.find(h => h.date === todayStr);
-          if (existingEntry) {
-            const mergedRecords = { ...existingEntry.records };
-            loadedVendedores.forEach(v => {
-              if (!mergedRecords[v]) mergedRecords[v] = { ...INITIAL_RECORD };
-            });
-            setRecords(mergedRecords);
+        while (hasMore) {
+          const { data, error } = await supabase
+            .from('daily_supervision_history')
+            .select('id, date, vendor_name, supervision_data, created_at')
+            .eq('vendor_name', 'DAILY_SUPERVISION_RECORD')
+            .order('date', { ascending: false })
+            .range(from, from + pageSize - 1);
+
+          if (error) throw error;
+          if (!Array.isArray(data) || data.length === 0) {
+            hasMore = false;
+            break;
           }
+          allCloudRows.push(...data);
+          if (data.length < pageSize) {
+            hasMore = false;
+          } else {
+            from += pageSize;
+          }
+        }
+
+        const supabaseHistory = allCloudRows
+          .map((row) => {
+            const payload = row?.supervision_data;
+            if (!payload || typeof payload !== 'object' || !payload.date) return null;
+            return {
+              ...payload,
+              id: payload.id || String(row.id),
+              cloudRowId: row.id
+            };
+          })
+          .filter(Boolean);
+
+        // Fusionar registros de la nube con cualquier registro local aún no subido
+        const cloudDates = new Set(supabaseHistory.map((h) => h.date));
+        const localOnly = Array.isArray(loadedHistory)
+          ? loadedHistory.filter((h) => h && h.date && !cloudDates.has(h.date))
+          : [];
+        const mergedHistory = [...supabaseHistory, ...localOnly].sort((a, b) =>
+          String(b.date || '').localeCompare(String(a.date || ''))
+        );
+
+        setHistory(mergedHistory);
+        localStorage.setItem('dailySupervisionHistory', JSON.stringify(mergedHistory));
+
+        const todayStr = getLocalDateString();
+        const existingEntry = mergedHistory.find((h) => h.date === todayStr);
+        if (existingEntry && existingEntry.records) {
+          const mergedRecords = { ...existingEntry.records };
+          loadedVendedores.forEach((v) => {
+            if (!mergedRecords[v]) mergedRecords[v] = { ...INITIAL_RECORD };
+          });
+          setRecords(mergedRecords);
         }
       } catch (err) {
         console.error('Error fetching from Supabase:', err);
@@ -306,55 +344,85 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
       if (existingRecordIndex !== -1) {
         entryToSave = {
           ...history[existingRecordIndex],
-          timestamp: new Date().toISOString(),
-          records: recordsToSave,
-          puntos: puntos
-        };
-        newHistory = [...history];
-        newHistory[existingRecordIndex] = entryToSave;
-        
-        // Save to Supabase (upsert if exists)
-        await supabase
-          .from('daily_supervision_history')
-          .upsert({
-            id: entryToSave.id,
-            date: entryToSave.date,
-            datos: entryToSave
-          });
-          
-        alert('Información actualizada en el historial exitosamente.');
-      } else {
-        entryToSave = {
-          id: Date.now().toString(),
+          tipo: 'daily_supervision_record',
           date: currentDate,
           timestamp: new Date().toISOString(),
           records: recordsToSave,
           puntos: puntos
         };
-        newHistory = [entryToSave, ...history];
-        
-        // Save to Supabase (insert new)
-        await supabase
-          .from('daily_supervision_history')
-          .insert({
-            id: entryToSave.id,
-            date: entryToSave.date,
-            datos: entryToSave
-          });
+      } else {
+        entryToSave = {
+          id: Date.now().toString(),
+          tipo: 'daily_supervision_record',
+          date: currentDate,
+          timestamp: new Date().toISOString(),
+          records: recordsToSave,
+          puntos: puntos
+        };
+      }
 
-        alert('Información guardada en el historial exitosamente.');
+      // Buscar fila existente en Supabase para esa fecha
+      let cloudId = entryToSave.cloudRowId || null;
+      if (!cloudId) {
+        const { data: existingRows, error: findErr } = await supabase
+          .from('daily_supervision_history')
+          .select('id')
+          .eq('vendor_name', 'DAILY_SUPERVISION_RECORD')
+          .eq('date', currentDate)
+          .limit(1);
+        if (findErr) throw findErr;
+        if (existingRows && existingRows.length > 0) {
+          cloudId = existingRows[0].id;
+        }
+      }
+
+      if (cloudId) {
+        const { data: updatedRow, error: updErr } = await supabase
+          .from('daily_supervision_history')
+          .update({
+            date: currentDate,
+            vendor_name: 'DAILY_SUPERVISION_RECORD',
+            supervision_data: entryToSave
+          })
+          .eq('id', cloudId)
+          .select('id')
+          .single();
+        if (updErr) throw updErr;
+        entryToSave.cloudRowId = updatedRow?.id || cloudId;
+      } else {
+        const { data: insertedRow, error: insErr } = await supabase
+          .from('daily_supervision_history')
+          .insert([{
+            date: currentDate,
+            vendor_name: 'DAILY_SUPERVISION_RECORD',
+            supervision_data: entryToSave
+          }])
+          .select('id')
+          .single();
+        if (insErr) throw insErr;
+        entryToSave.cloudRowId = insertedRow?.id || null;
+      }
+
+      if (existingRecordIndex !== -1) {
+        newHistory = [...history];
+        newHistory[existingRecordIndex] = entryToSave;
+        alert('Información actualizada en Supabase y en el historial exitosamente.');
+      } else {
+        newHistory = [entryToSave, ...history];
+        alert('Información guardada en Supabase y en el historial exitosamente.');
       }
       
       setHistory(newHistory);
       localStorage.setItem('dailySupervisionHistory', JSON.stringify(newHistory));
     } catch (error) {
       console.error('Error al guardar en Supabase:', error);
-      alert('Error al sincronizar con la base de datos. Se guardó localmente.');
+      alert('Error al sincronizar con la base de datos. Se guardó localmente: ' + (error?.message || ''));
       // Fallback a solo local si falla supabase
       if (!newHistory) {
         if (existingRecordIndex !== -1) {
           const updatedEntry = {
             ...history[existingRecordIndex],
+            tipo: 'daily_supervision_record',
             timestamp: new Date().toISOString(),
             records: recordsToSave,
             puntos: puntos
@@ -364,6 +432,7 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
         } else {
           const newEntry = {
             id: Date.now().toString(),
+            tipo: 'daily_supervision_record',
             date: currentDate,
             timestamp: new Date().toISOString(),
             records: recordsToSave,
@@ -489,18 +558,27 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
     }
 
     try {
-      // Eliminar de Supabase
-      const { error } = await supabase
-        .from('daily_supervision_history')
-        .delete()
-        .eq('id', entryId);
+      const deletedEntry = history.find(h => h.id === entryId);
+      const targetCloudId = deletedEntry?.cloudRowId || (Number.isFinite(Number(entryId)) && Number(entryId) < 2000000000 ? Number(entryId) : null);
 
-      if (error) {
-        console.error('Error al eliminar de Supabase:', error);
-        alert('Hubo un error al eliminar el registro en la base de datos.');
-        // If supabase fails, we might want to still let them delete locally, but usually it's better to fail or let them know.
-      } else {
-        console.log('Registro eliminado de Supabase exitosamente.');
+      if (targetCloudId) {
+        const { error } = await supabase
+          .from('daily_supervision_history')
+          .delete()
+          .eq('id', targetCloudId);
+
+        if (error) {
+          console.error('Error al eliminar de Supabase:', error);
+          alert('Hubo un error al eliminar el registro en la base de datos.');
+        } else {
+          console.log('Registro eliminado de Supabase exitosamente.');
+        }
+      } else if (deletedEntry?.date) {
+        await supabase
+          .from('daily_supervision_history')
+          .delete()
+          .eq('vendor_name', 'DAILY_SUPERVISION_RECORD')
+          .eq('date', deletedEntry.date);
       }
 
       // Eliminar de localStorage y estado local
@@ -509,7 +587,6 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
       localStorage.setItem('dailySupervisionHistory', JSON.stringify(newHistory));
       
       // Si el registro eliminado es el del día actual, limpiamos el formulario
-      const deletedEntry = history.find(h => h.id === entryId);
       if (deletedEntry && deletedEntry.date === currentDate) {
         const init = {};
         vendedores.forEach(v => init[v] = { ...INITIAL_RECORD });
@@ -604,10 +681,12 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
             onChange={handleDateChange}
             className="w-40"
           />
-          <Button variant="outline" onClick={handleLogout} className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700">
-            <LogOut className="w-4 h-4 mr-2" />
-            Salir
-          </Button>
+          {!hideLogout && (
+            <Button variant="outline" onClick={handleLogout} className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700">
+              <LogOut className="w-4 h-4 mr-2" />
+              Salir
+            </Button>
+          )}
           <Button onClick={handleSaveToHistory} className="bg-blue-600 hover:bg-blue-700">
             <Save className="w-4 h-4 mr-2" />
             {isUpdating ? 'Actualizar' : 'Guardar'}

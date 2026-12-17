@@ -2,27 +2,37 @@ import React, { useState, useEffect } from 'react';
 import { X, Download, FileText, Eye, Trash2, Calendar, Filter, Pencil } from 'lucide-react';
 import { getAllHistory, deleteHistoryRecord } from '../lib/supervisionHistory';
 import {
+  exportViaticosToPDF,
+  exportViaticosToExcel,
   exportRecibosToPDF,
   exportRecibosToExcel,
   exportEvaluacionesToPDF,
   exportEvaluacionesToExcel,
   exportVisitasToPDF,
-  exportVisitasToExcel
+  exportVisitasToExcel,
+  exportComisionesToPDF,
+  exportComisionesToExcel
 } from '../lib/supervisionExport';
 
-export default function SupervisionHistory({ onClose, onEdit }) {
+const HISTORY_TYPES = ['viaticos', 'recibos', 'evaluaciones', 'visitas', 'comisiones'];
+
+export default function SupervisionHistory({ onClose, onEdit, initialType = 'todos', title = 'Historial de Supervisión' }) {
   const [loading, setLoading] = useState(true);
   const [historyData, setHistoryData] = useState({
+    viaticos: [],
     recibos: [],
     evaluaciones: [],
-    visitas: []
+    visitas: [],
+    comisiones: []
   });
   const [filteredData, setFilteredData] = useState({
+    viaticos: [],
     recibos: [],
     evaluaciones: [],
-    visitas: []
+    visitas: [],
+    comisiones: []
   });
-  const [selectedType, setSelectedType] = useState('todos');
+  const [selectedType, setSelectedType] = useState(initialType || 'todos');
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
   const [vendorFilter, setVendorFilter] = useState('');
@@ -58,11 +68,18 @@ export default function SupervisionHistory({ onClose, onEdit }) {
   };
 
   const applyFilters = () => {
-    let filtered = { ...historyData };
+    const filtered = {
+      viaticos: [],
+      recibos: [],
+      evaluaciones: [],
+      visitas: [],
+      comisiones: []
+    };
 
     // Filter by date and vendor
-    ['recibos', 'evaluaciones', 'visitas'].forEach(type => {
-      filtered[type] = historyData[type].filter(record => {
+    HISTORY_TYPES.forEach(type => {
+      const list = Array.isArray(historyData[type]) ? historyData[type] : [];
+      filtered[type] = list.filter(record => {
         // Date filter
         if (fechaInicio || fechaFin) {
           const recordDate = new Date(record.fecha_creacion);
@@ -70,13 +87,17 @@ export default function SupervisionHistory({ onClose, onEdit }) {
           if (fechaFin && recordDate > new Date(fechaFin + 'T23:59:59')) return false;
         }
 
-        // Vendor filter
+        // Vendor / provider filter
         if (vendorFilter) {
           const filterLower = vendorFilter.toLowerCase();
-          const datos = record.datos;
+          const datos = record.datos || {};
           let matches = false;
 
-          if (type === 'recibos') {
+          if (type === 'viaticos') {
+            if (Array.isArray(datos.viaticos)) {
+              matches = datos.viaticos.some(v => v.vendedor && v.vendedor.toLowerCase().includes(filterLower));
+            }
+          } else if (type === 'recibos') {
             if (datos.viaticos) {
               matches = datos.viaticos.some(v => v.vendedor && v.vendedor.toLowerCase().includes(filterLower));
             }
@@ -89,10 +110,14 @@ export default function SupervisionHistory({ onClose, onEdit }) {
             }
           } else if (type === 'visitas') {
             if (datos.visitas) {
-              matches = datos.visitas.some(v => v.proveedor && v.proveedor.toLowerCase().includes(filterLower));
+              matches = datos.visitas.some(v => (v.proveedor && v.proveedor.toLowerCase().includes(filterLower)) || (v.representante && v.representante.toLowerCase().includes(filterLower)));
+            }
+          } else if (type === 'comisiones') {
+            if (Array.isArray(datos.comisiones)) {
+              matches = datos.comisiones.some(c => c.vendedor && c.vendedor.toLowerCase().includes(filterLower));
             }
           }
-          
+
           if (!matches) return false;
         }
 
@@ -136,6 +161,9 @@ export default function SupervisionHistory({ onClose, onEdit }) {
 
     try {
       switch (type) {
+        case 'viaticos':
+          exportViaticosToPDF(record);
+          break;
         case 'recibos':
           exportRecibosToPDF(record);
           break;
@@ -144,6 +172,9 @@ export default function SupervisionHistory({ onClose, onEdit }) {
           break;
         case 'visitas':
           exportVisitasToPDF(record);
+          break;
+        case 'comisiones':
+          exportComisionesToPDF(record);
           break;
       }
       alert('PDF generado exitosamente');
@@ -158,6 +189,9 @@ export default function SupervisionHistory({ onClose, onEdit }) {
 
     try {
       switch (type) {
+        case 'viaticos':
+          exportViaticosToExcel(record);
+          break;
         case 'recibos':
           exportRecibosToExcel(record);
           break;
@@ -166,6 +200,9 @@ export default function SupervisionHistory({ onClose, onEdit }) {
           break;
         case 'visitas':
           exportVisitasToExcel(record);
+          break;
+        case 'comisiones':
+          exportComisionesToExcel(record);
           break;
       }
       alert('Excel generado exitosamente');
@@ -182,14 +219,21 @@ export default function SupervisionHistory({ onClose, onEdit }) {
   };
 
   const getRecordSummary = (record, type) => {
-    const datos = record.datos;
+    const datos = record.datos || {};
     switch (type) {
+      case 'viaticos': {
+        const list = datos.viaticos || [];
+        const total = list.reduce((s, v) => s + (parseFloat(v.monto) || 0), 0);
+        return `${list.length} registros • Total Q${total.toLocaleString('es-GT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
       case 'recibos':
         return `${datos.viaticos?.length || 0} viáticos, ${datos.recibos?.length || 0} recibos`;
       case 'evaluaciones':
         return `${datos.evaluaciones?.length || 0} evaluaciones`;
       case 'visitas':
         return `${datos.visitas?.length || 0} visitas`;
+      case 'comisiones':
+        return `${datos.comisiones?.length || 0} comisiones registradas`;
       default:
         return '';
     }
@@ -197,22 +241,26 @@ export default function SupervisionHistory({ onClose, onEdit }) {
 
   const getTotalRecords = () => {
     if (selectedType === 'todos') {
-      return filteredData.recibos.length + filteredData.evaluaciones.length + filteredData.visitas.length;
+      return HISTORY_TYPES.reduce((sum, t) => sum + (filteredData[t]?.length || 0), 0);
     }
     return filteredData[selectedType]?.length || 0;
   };
 
   const renderRecordCard = (record, type) => {
     const typeLabels = {
+      viaticos: 'Control de Viáticos',
       recibos: 'Control de Recibos de Caja',
       evaluaciones: 'Evaluación de Vendedor',
-      visitas: 'Visitas Proveedores'
+      visitas: 'Visitas Proveedores',
+      comisiones: 'Historial de Comisiones'
     };
 
     const typeColors = {
+      viaticos: 'bg-indigo-50 border-indigo-200',
       recibos: 'bg-blue-50 border-blue-200',
       evaluaciones: 'bg-green-50 border-green-200',
-      visitas: 'bg-purple-50 border-purple-200'
+      visitas: 'bg-purple-50 border-purple-200',
+      comisiones: 'bg-fuchsia-50 border-fuchsia-200'
     };
 
     return (
@@ -279,7 +327,7 @@ export default function SupervisionHistory({ onClose, onEdit }) {
     const { datos, type, fecha_creacion } = selectedRecord;
 
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9998] p-4">
         <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-auto">
           <div className="sticky top-0 bg-white border-b p-4 flex justify-between items-center">
             <h3 className="text-xl font-bold">Detalles del Registro</h3>
@@ -295,6 +343,74 @@ export default function SupervisionHistory({ onClose, onEdit }) {
             <p className="text-sm text-gray-600 mb-4">
               Fecha de creación: {formatDate(fecha_creacion)}
             </p>
+
+            {type === 'viaticos' && datos.viaticos && (
+              <div>
+                <h4 className="text-lg font-semibold mb-3">Control de Viáticos</h4>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full border border-gray-300 text-sm">
+                    <thead className="bg-gray-100">
+                      <tr>
+                        <th className="border px-3 py-2">No.</th>
+                        <th className="border px-3 py-2">Fecha</th>
+                        <th className="border px-3 py-2">Vendedor</th>
+                        <th className="border px-3 py-2">Gira</th>
+                        <th className="border px-3 py-2 text-right">Monto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {datos.viaticos.map((v, index) => (
+                        <tr key={index}>
+                          <td className="border px-3 py-2 text-center">{v.no || index + 1}</td>
+                          <td className="border px-3 py-2">{v.fecha}</td>
+                          <td className="border px-3 py-2">{v.vendedor}</td>
+                          <td className="border px-3 py-2">{v.gira}</td>
+                          <td className="border px-3 py-2 text-right">Q{(parseFloat(v.monto) || 0).toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {type === 'comisiones' && datos.comisiones && (
+              <div>
+                <h4 className="text-lg font-semibold mb-3">Historial de Comisiones</h4>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full border border-gray-300 text-xs">
+                    <thead className="bg-gray-100">
+                      <tr>
+                        <th className="border px-2 py-2">No.</th>
+                        <th className="border px-2 py-2">Fecha</th>
+                        <th className="border px-2 py-2">Vendedor</th>
+                        <th className="border px-2 py-2 text-right">Anticipo</th>
+                        <th className="border px-2 py-2 text-right">Comisiones</th>
+                        <th className="border px-2 py-2 text-right">Bono Ingreso</th>
+                        <th className="border px-2 py-2 text-right">Desc. IVA</th>
+                        <th className="border px-2 py-2 text-right">Desc. ISR</th>
+                        <th className="border px-2 py-2">Observaciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {datos.comisiones.map((c, index) => (
+                        <tr key={index}>
+                          <td className="border px-2 py-2 text-center">{c.no || index + 1}</td>
+                          <td className="border px-2 py-2">{c.fecha}</td>
+                          <td className="border px-2 py-2">{c.vendedor}</td>
+                          <td className="border px-2 py-2 text-right">Q{(parseFloat(c.anticipo) || 0).toFixed(2)}</td>
+                          <td className="border px-2 py-2 text-right">Q{(parseFloat(c.comisiones) || 0).toFixed(2)}</td>
+                          <td className="border px-2 py-2 text-right">Q{(parseFloat(c.bonoIngreso) || 0).toFixed(2)}</td>
+                          <td className="border px-2 py-2 text-right">Q{(parseFloat(c.descuentoIVA) || 0).toFixed(2)}</td>
+                          <td className="border px-2 py-2 text-right">Q{(parseFloat(c.descuentoISR) || 0).toFixed(2)}</td>
+                          <td className="border px-2 py-2">{c.observaciones || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
             {type === 'recibos' && (
               <>
@@ -467,11 +583,11 @@ export default function SupervisionHistory({ onClose, onEdit }) {
 
   return (
     <>
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40 p-4">
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9995] p-4">
         <div className="bg-white rounded-lg max-w-6xl w-full max-h-[90vh] overflow-auto">
           {/* Header */}
           <div className="sticky top-0 bg-white border-b p-4 flex justify-between items-center z-10">
-            <h2 className="text-2xl font-bold">Historial de Supervisión</h2>
+            <h2 className="text-2xl font-bold">{title}</h2>
             <button
               onClick={onClose}
               className="p-2 hover:bg-gray-100 rounded-full transition-colors"
@@ -494,9 +610,11 @@ export default function SupervisionHistory({ onClose, onEdit }) {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 >
                   <option value="todos">Todas las Plantillas</option>
+                  <option value="viaticos">Control de Viáticos</option>
                   <option value="recibos">Control de Recibos de Caja</option>
                   <option value="evaluaciones">Evaluación de Vendedor</option>
                   <option value="visitas">Visitas Proveedores</option>
+                  <option value="comisiones">Historial de Comisiones</option>
                 </select>
               </div>
 
@@ -562,6 +680,13 @@ export default function SupervisionHistory({ onClose, onEdit }) {
               </div>
             ) : (
               <>
+                {(selectedType === 'todos' || selectedType === 'viaticos') && filteredData.viaticos.length > 0 && (
+                  <div className="mb-6">
+                    <h3 className="text-lg font-semibold mb-3">Control de Viáticos</h3>
+                    {filteredData.viaticos.map(record => renderRecordCard(record, 'viaticos'))}
+                  </div>
+                )}
+
                 {(selectedType === 'todos' || selectedType === 'recibos') && filteredData.recibos.length > 0 && (
                   <div className="mb-6">
                     <h3 className="text-lg font-semibold mb-3">Control de Recibos de Caja</h3>
@@ -580,6 +705,13 @@ export default function SupervisionHistory({ onClose, onEdit }) {
                   <div className="mb-6">
                     <h3 className="text-lg font-semibold mb-3">Visitas Proveedores</h3>
                     {filteredData.visitas.map(record => renderRecordCard(record, 'visitas'))}
+                  </div>
+                )}
+
+                {(selectedType === 'todos' || selectedType === 'comisiones') && filteredData.comisiones.length > 0 && (
+                  <div className="mb-6">
+                    <h3 className="text-lg font-semibold mb-3">Historial de Comisiones</h3>
+                    {filteredData.comisiones.map(record => renderRecordCard(record, 'comisiones'))}
                   </div>
                 )}
 
