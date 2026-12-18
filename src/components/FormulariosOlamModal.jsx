@@ -338,7 +338,7 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                     isActive
                       ? `${form.activeColor} shadow-md scale-[1.02]`
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
                   <Icon size={16} />
@@ -411,42 +411,42 @@ export default function FormulariosOlamModal({ isOpen, onClose, currentUser }) {
 
               {/* 6. Control de Viáticos (Solo Admin / Supervisión) */}
               {isAdmin && activeForm === 'sup-viaticos' && (
-                <div className="animate-in fade-in duration-150">
+                <div className="animate-in fade-in duration-150 text-slate-950">
                   <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="viaticos" />
                 </div>
               )}
 
               {/* 7. Control de Recibos de Caja (Solo Admin / Supervisión) */}
               {isAdmin && activeForm === 'sup-recibos' && (
-                <div className="animate-in fade-in duration-150">
+                <div className="animate-in fade-in duration-150 text-slate-950">
                   <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="recibos" />
                 </div>
               )}
 
               {/* 8. Evaluación de Vendedor (Solo Admin / Supervisión) */}
               {isAdmin && activeForm === 'sup-evaluaciones' && (
-                <div className="animate-in fade-in duration-150">
+                <div className="animate-in fade-in duration-150 text-slate-950">
                   <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="evaluaciones" />
                 </div>
               )}
 
               {/* 9. Visitas Proveedores (Solo Admin / Supervisión) */}
               {isAdmin && activeForm === 'sup-visitas' && (
-                <div className="animate-in fade-in duration-150">
+                <div className="animate-in fade-in duration-150 text-slate-950">
                   <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="visitas" />
                 </div>
               )}
 
               {/* 10. Historial de Comisiones (Solo Admin / Supervisión) */}
               {isAdmin && activeForm === 'sup-comisiones' && (
-                <div className="animate-in fade-in duration-150">
+                <div className="animate-in fade-in duration-150 text-slate-950">
                   <SupervisionForm currentUser={currentUser} autoAuth={true} standaloneSection="comisiones" />
                 </div>
               )}
 
               {/* 11. Supervisión Diaria (Solo Admin / Supervisión) */}
               {isAdmin && activeForm === 'sup-diaria' && (
-                <div className="animate-in fade-in duration-150">
+                <div className="animate-in fade-in duration-150 text-slate-950">
                   <DailySupervisionForm currentUser={currentUser} autoAuth={true} hideLogout={true} />
                 </div>
               )}

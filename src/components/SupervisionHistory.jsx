@@ -270,9 +270,9 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
       >
         <div className="flex justify-between items-start mb-2">
           <div>
-            <h4 className="font-semibold text-gray-800">{typeLabels[type]}</h4>
-            <p className="text-sm text-gray-600">{formatDate(record.fecha_creacion)}</p>
-            <p className="text-xs text-gray-500 mt-1">{getRecordSummary(record, type)}</p>
+            <h4 className="font-bold text-slate-950">{typeLabels[type]}</h4>
+            <p className="text-sm font-medium text-slate-800">{formatDate(record.fecha_creacion)}</p>
+            <p className="text-xs font-medium text-slate-800 mt-1">{getRecordSummary(record, type)}</p>
           </div>
           <div className="flex gap-2">
             <button
@@ -328,28 +328,28 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
 
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9998] p-4">
-        <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-auto">
-          <div className="sticky top-0 bg-white border-b p-4 flex justify-between items-center">
-            <h3 className="text-xl font-bold">Detalles del Registro</h3>
+        <div className="bg-white text-slate-950 rounded-lg max-w-4xl w-full max-h-[90vh] overflow-auto">
+          <div className="sticky top-0 bg-white text-slate-950 border-b p-4 flex justify-between items-center">
+            <h3 className="text-xl font-bold text-slate-950">Detalles del Registro</h3>
             <button
               onClick={() => setShowDetails(false)}
-              className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+              className="p-2 hover:bg-gray-100 text-slate-900 rounded-full transition-colors"
             >
               <X className="w-6 h-6" />
             </button>
           </div>
 
-          <div className="p-6">
-            <p className="text-sm text-gray-600 mb-4">
+          <div className="p-6 text-slate-950">
+            <p className="text-sm font-medium text-slate-800 mb-4">
               Fecha de creación: {formatDate(fecha_creacion)}
             </p>
 
             {type === 'viaticos' && datos.viaticos && (
               <div>
-                <h4 className="text-lg font-semibold mb-3">Control de Viáticos</h4>
+                <h4 className="text-lg font-bold text-slate-950 mb-3">Control de Viáticos</h4>
                 <div className="overflow-x-auto">
-                  <table className="min-w-full border border-gray-300 text-sm">
-                    <thead className="bg-gray-100">
+                  <table className="min-w-full border border-gray-300 text-sm text-slate-950">
+                    <thead className="bg-slate-200 text-slate-950">
                       <tr>
                         <th className="border px-3 py-2">No.</th>
                         <th className="border px-3 py-2">Fecha</th>
@@ -376,10 +376,10 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
 
             {type === 'comisiones' && datos.comisiones && (
               <div>
-                <h4 className="text-lg font-semibold mb-3">Historial de Comisiones</h4>
+                <h4 className="text-lg font-bold text-slate-950 mb-3">Historial de Comisiones</h4>
                 <div className="overflow-x-auto">
-                  <table className="min-w-full border border-gray-300 text-xs">
-                    <thead className="bg-gray-100">
+                  <table className="min-w-full border border-gray-300 text-xs text-slate-950">
+                    <thead className="bg-slate-200 text-slate-950">
                       <tr>
                         <th className="border px-2 py-2">No.</th>
                         <th className="border px-2 py-2">Fecha</th>
@@ -416,10 +416,10 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
               <>
                 {datos.viaticos && datos.viaticos.length > 0 && (
                   <div className="mb-6">
-                    <h4 className="text-lg font-semibold mb-3">Viáticos</h4>
+                    <h4 className="text-lg font-bold text-slate-950 mb-3">Viáticos</h4>
                     <div className="overflow-x-auto">
-                      <table className="min-w-full border border-gray-300">
-                        <thead className="bg-gray-100">
+                      <table className="min-w-full border border-gray-300 text-slate-950">
+                        <thead className="bg-slate-200 text-slate-950">
                           <tr>
                             <th className="border px-4 py-2">Fecha</th>
                             <th className="border px-4 py-2">Vendedor</th>
@@ -448,10 +448,10 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
 
                 {datos.recibos && datos.recibos.length > 0 && (
                   <div>
-                    <h4 className="text-lg font-semibold mb-3">Recibos de Caja</h4>
+                    <h4 className="text-lg font-bold text-slate-950 mb-3">Recibos de Caja</h4>
                     <div className="overflow-x-auto">
-                      <table className="min-w-full border border-gray-300">
-                        <thead className="bg-gray-100">
+                      <table className="min-w-full border border-gray-300 text-slate-950">
+                        <thead className="bg-slate-200 text-slate-950">
                           <tr>
                             <th className="border px-4 py-2">Fecha</th>
                             <th className="border px-4 py-2">Recibo</th>
@@ -476,8 +476,8 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
 
                 {datos.observaciones && (
                   <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                    <h4 className="text-lg font-semibold mb-2 text-gray-800">Observaciones</h4>
-                    <p className="text-gray-700 whitespace-pre-wrap">{datos.observaciones}</p>
+                    <h4 className="text-lg font-bold mb-2 text-slate-950">Observaciones</h4>
+                    <p className="text-slate-900 whitespace-pre-wrap">{datos.observaciones}</p>
                   </div>
                 )}
               </>
@@ -485,10 +485,10 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
 
             {type === 'evaluaciones' && datos.evaluaciones && (
               <div>
-                <h4 className="text-lg font-semibold mb-3">Evaluaciones</h4>
+                <h4 className="text-lg font-bold text-slate-950 mb-3">Evaluaciones</h4>
                 <div className="space-y-4">
                   {datos.evaluaciones.map((e, index) => (
-                    <div key={index} className="border rounded-lg p-4 bg-gray-50">
+                    <div key={index} className="border rounded-lg p-4 bg-slate-50 text-slate-950">
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-4">
                         <p><strong>Fecha:</strong> {e.fecha}</p>
                         <p><strong>Vendedor:</strong> {e.vendedor}</p>
@@ -497,9 +497,9 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
                       
                       {e.aspectos && Array.isArray(e.aspectos) && (
                         <div className="overflow-x-auto mt-2">
-                          <table className="w-full border-collapse bg-white text-sm">
+                          <table className="w-full border-collapse bg-white text-slate-950 text-sm">
                             <thead>
-                              <tr className="bg-gray-100">
+                              <tr className="bg-slate-200 text-slate-950">
                                 <th className="border p-2 text-left">Aspecto</th>
                                 <th className="border p-2 text-center">Check</th>
                                 <th className="border p-2 text-center">Max %</th>
@@ -511,8 +511,8 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
                               {e.aspectos.map((asp, idx) => (
                                 <tr key={idx}>
                                   <td className="border p-2">
-                                    <div className="font-semibold">{asp.aspecto}</div>
-                                    <div className="text-xs text-gray-500">{asp.indicador}</div>
+                                    <div className="font-semibold text-slate-950">{asp.aspecto}</div>
+                                    <div className="text-xs text-slate-700">{asp.indicador}</div>
                                   </td>
                                   <td className="border p-2 text-center">{asp.checklist ? 'Sí' : 'No'}</td>
                                   <td className="border p-2 text-center">{asp.porcentaje}%</td>
@@ -520,9 +520,9 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
                                   <td className="border p-2 text-xs">{asp.observaciones}</td>
                                 </tr>
                               ))}
-                              <tr className="bg-blue-50 font-bold">
+                              <tr className="bg-blue-50 font-bold text-slate-950">
                                 <td colSpan="3" className="border p-2 text-right">TOTAL:</td>
-                                <td className="border p-2 text-center text-blue-700">
+                                <td className="border p-2 text-center text-blue-950">
                                   {e.aspectos.reduce((sum, asp) => sum + (parseFloat(asp.porcentajeRecibido) || 0), 0).toFixed(0)}%
                                 </td>
                                 <td className="border p-2"></td>
@@ -543,8 +543,8 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
 
                 {datos.observaciones && (
                   <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                    <h4 className="text-lg font-semibold mb-2 text-gray-800">Observaciones Generales</h4>
-                    <p className="text-gray-700 whitespace-pre-wrap">{datos.observaciones}</p>
+                    <h4 className="text-lg font-bold mb-2 text-slate-950">Observaciones Generales</h4>
+                    <p className="text-slate-900 whitespace-pre-wrap">{datos.observaciones}</p>
                   </div>
                 )}
               </div>
@@ -552,10 +552,10 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
 
             {type === 'visitas' && datos.visitas && (
               <div>
-                <h4 className="text-lg font-semibold mb-3">Visitas</h4>
+                <h4 className="text-lg font-bold text-slate-950 mb-3">Visitas</h4>
                 <div className="space-y-4">
                   {datos.visitas.map((v, index) => (
-                    <div key={index} className="border rounded-lg p-4 bg-gray-50">
+                    <div key={index} className="border rounded-lg p-4 bg-slate-50 text-slate-950">
                       <p><strong>Fecha de Visita:</strong> {v.fechaVisita}</p>
                       <p><strong>Proveedor:</strong> {v.proveedor}</p>
                       <p><strong>Representante:</strong> {v.representante}</p>
@@ -569,8 +569,8 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
 
                 {datos.observaciones && (
                   <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                    <h4 className="text-lg font-semibold mb-2 text-gray-800">Observaciones Generales</h4>
-                    <p className="text-gray-700 whitespace-pre-wrap">{datos.observaciones}</p>
+                    <h4 className="text-lg font-bold mb-2 text-slate-950">Observaciones Generales</h4>
+                    <p className="text-slate-900 whitespace-pre-wrap">{datos.observaciones}</p>
                   </div>
                 )}
               </div>
@@ -584,30 +584,30 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
   return (
     <>
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9995] p-4">
-        <div className="bg-white rounded-lg max-w-6xl w-full max-h-[90vh] overflow-auto">
+        <div className="bg-white text-slate-950 rounded-lg max-w-6xl w-full max-h-[90vh] overflow-auto">
           {/* Header */}
-          <div className="sticky top-0 bg-white border-b p-4 flex justify-between items-center z-10">
-            <h2 className="text-2xl font-bold">{title}</h2>
+          <div className="sticky top-0 bg-white text-slate-950 border-b p-4 flex justify-between items-center z-10">
+            <h2 className="text-2xl font-bold text-slate-950">{title}</h2>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+              className="p-2 hover:bg-gray-100 text-slate-900 rounded-full transition-colors"
             >
               <X className="w-6 h-6" />
             </button>
           </div>
 
           {/* Filters */}
-          <div className="p-4 border-b bg-gray-50">
+          <div className="p-4 border-b bg-slate-100 text-slate-950">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium mb-2">
+                <label className="block text-sm font-bold text-slate-900 mb-2">
                   <Filter className="w-4 h-4 inline mr-1" />
                   Tipo de Plantilla
                 </label>
                 <select
                   value={selectedType}
                   onChange={(e) => setSelectedType(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 bg-white text-slate-950 font-semibold border border-slate-400 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 >
                   <option value="todos">Todas las Plantillas</option>
                   <option value="viaticos">Control de Viáticos</option>
@@ -619,7 +619,7 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">
+                <label className="block text-sm font-bold text-slate-900 mb-2">
                   <Filter className="w-4 h-4 inline mr-1" />
                   Vendedor / Proveedor
                 </label>
@@ -628,12 +628,12 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
                   value={vendorFilter}
                   onChange={(e) => setVendorFilter(e.target.value)}
                   placeholder="Buscar por nombre..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">
+                <label className="block text-sm font-bold text-slate-900 mb-2">
                   <Calendar className="w-4 h-4 inline mr-1" />
                   Fecha Inicio
                 </label>
@@ -641,12 +641,12 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
                   type="date"
                   value={fechaInicio}
                   onChange={(e) => setFechaInicio(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 bg-white text-slate-950 font-semibold border border-slate-400 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">
+                <label className="block text-sm font-bold text-slate-900 mb-2">
                   <Calendar className="w-4 h-4 inline mr-1" />
                   Fecha Fin
                 </label>
@@ -654,18 +654,18 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
                   type="date"
                   value={fechaFin}
                   onChange={(e) => setFechaFin(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-2 bg-white text-slate-950 font-semibold border border-slate-400 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
             </div>
 
             <div className="mt-4 flex justify-between items-center">
-              <p className="text-sm text-gray-600">
+              <p className="text-sm font-medium text-slate-900">
                 Total de registros: <strong>{getTotalRecords()}</strong>
               </p>
               <button
                 onClick={loadHistory}
-                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors"
               >
                 Actualizar
               </button>
@@ -673,51 +673,51 @@ export default function SupervisionHistory({ onClose, onEdit, initialType = 'tod
           </div>
 
           {/* Content */}
-          <div className="p-4">
+          <div className="p-4 text-slate-950">
             {loading ? (
               <div className="text-center py-8">
-                <p className="text-gray-600">Cargando historial...</p>
+                <p className="text-slate-800 font-medium">Cargando historial...</p>
               </div>
             ) : (
               <>
                 {(selectedType === 'todos' || selectedType === 'viaticos') && filteredData.viaticos.length > 0 && (
                   <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-3">Control de Viáticos</h3>
+                    <h3 className="text-lg font-bold text-slate-950 mb-3">Control de Viáticos</h3>
                     {filteredData.viaticos.map(record => renderRecordCard(record, 'viaticos'))}
                   </div>
                 )}
 
                 {(selectedType === 'todos' || selectedType === 'recibos') && filteredData.recibos.length > 0 && (
                   <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-3">Control de Recibos de Caja</h3>
+                    <h3 className="text-lg font-bold text-slate-950 mb-3">Control de Recibos de Caja</h3>
                     {filteredData.recibos.map(record => renderRecordCard(record, 'recibos'))}
                   </div>
                 )}
 
                 {(selectedType === 'todos' || selectedType === 'evaluaciones') && filteredData.evaluaciones.length > 0 && (
                   <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-3">Evaluación de Vendedor</h3>
+                    <h3 className="text-lg font-bold text-slate-950 mb-3">Evaluación de Vendedor</h3>
                     {filteredData.evaluaciones.map(record => renderRecordCard(record, 'evaluaciones'))}
                   </div>
                 )}
 
                 {(selectedType === 'todos' || selectedType === 'visitas') && filteredData.visitas.length > 0 && (
                   <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-3">Visitas Proveedores</h3>
+                    <h3 className="text-lg font-bold text-slate-950 mb-3">Visitas Proveedores</h3>
                     {filteredData.visitas.map(record => renderRecordCard(record, 'visitas'))}
                   </div>
                 )}
 
                 {(selectedType === 'todos' || selectedType === 'comisiones') && filteredData.comisiones.length > 0 && (
                   <div className="mb-6">
-                    <h3 className="text-lg font-semibold mb-3">Historial de Comisiones</h3>
+                    <h3 className="text-lg font-bold text-slate-950 mb-3">Historial de Comisiones</h3>
                     {filteredData.comisiones.map(record => renderRecordCard(record, 'comisiones'))}
                   </div>
                 )}
 
                 {getTotalRecords() === 0 && (
                   <div className="text-center py-8">
-                    <p className="text-gray-600">No hay registros en el historial</p>
+                    <p className="text-slate-800 font-medium">No hay registros en el historial</p>
                   </div>
                 )}
               </>

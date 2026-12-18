@@ -626,17 +626,17 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
   if (!isAuthenticated) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-4">
-        <Card className="w-full max-w-md shadow-lg border-blue-100">
+        <Card className="w-full max-w-md shadow-lg border-blue-200 bg-white text-slate-950">
           <CardHeader className="bg-blue-50 border-b border-blue-100 text-center rounded-t-xl">
-            <div className="mx-auto bg-blue-600 w-12 h-12 flex items-center justify-center rounded-full mb-4 shadow-md">
+            <div className="mx-auto bg-blue-700 w-12 h-12 flex items-center justify-center rounded-full mb-4 shadow-md">
               <Lock className="w-6 h-6 text-white" />
             </div>
-            <CardTitle className="text-2xl text-blue-900">Acceso Restringido</CardTitle>
-            <CardDescription className="text-blue-700/70">
+            <CardTitle className="text-2xl text-blue-950 font-bold">Acceso Restringido</CardTitle>
+            <CardDescription className="text-blue-900 font-medium">
               Ingrese la contraseña para acceder a este formulario
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-6">
+          <CardContent className="pt-6 bg-white text-slate-950">
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
                 <Input
@@ -644,12 +644,12 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                   placeholder="Contraseña"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full text-center text-lg"
+                  className="w-full text-center text-lg bg-white text-slate-950 border-slate-400 font-semibold placeholder:text-slate-500"
                   autoFocus
                 />
-                {error && <p className="text-red-500 text-sm text-center font-medium">{error}</p>}
+                {error && <p className="text-red-700 text-sm text-center font-semibold">{error}</p>}
               </div>
-              <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-md transition-all">
+              <Button type="submit" className="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold shadow-md transition-all">
                 Ingresar
               </Button>
             </form>
@@ -660,34 +660,34 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
   }
 
   return (
-    <div className="container mx-auto p-4 space-y-6 max-w-[95%] xl:max-w-7xl">
+    <div className="container mx-auto p-4 sm:p-6 space-y-6 max-w-[95%] xl:max-w-7xl bg-white text-slate-950 rounded-2xl shadow-sm border border-slate-200">
       <FormHeader 
         title="SUPERVISIÓN DIARIA" 
         subtitle="Control diario de ventas, cobros y metas por equipo" 
         logoSize="small" 
       />
-      <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+      <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-50 text-slate-950 p-6 rounded-xl shadow-sm border border-slate-200">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Target className="w-6 h-6 text-blue-600" />
+          <h2 className="text-2xl font-bold text-slate-950 flex items-center gap-2">
+            <Target className="w-6 h-6 text-blue-700" />
             Supervisión Diaria - Droguería El Olam
           </h2>
-          <p className="text-gray-500 mt-1">Droguería El Olam • Atención, Servicio y Calidad</p>
+          <p className="text-slate-800 font-medium mt-1">Droguería El Olam • Atención, Servicio y Calidad</p>
         </div>
         <div className="flex items-center gap-2">
-          <Input 
-            type="date" 
+          <Input
+            type="date"
             value={currentDate}
             onChange={handleDateChange}
-            className="w-40"
+            className="w-44 bg-white text-slate-950 border-slate-400 font-semibold"
           />
           {!hideLogout && (
-            <Button variant="outline" onClick={handleLogout} className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700">
+            <Button variant="outline" onClick={handleLogout} className="border-red-300 bg-white text-red-700 font-semibold hover:bg-red-50 hover:text-red-800">
               <LogOut className="w-4 h-4 mr-2" />
               Salir
             </Button>
           )}
-          <Button onClick={handleSaveToHistory} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={handleSaveToHistory} className="bg-blue-700 hover:bg-blue-800 text-white font-bold">
             <Save className="w-4 h-4 mr-2" />
             {isUpdating ? 'Actualizar' : 'Guardar'}
           </Button>
@@ -695,20 +695,20 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 bg-gray-100 p-1 rounded-xl">
-          <TabsTrigger value="ingreso" className="rounded-lg">Ingreso de Datos</TabsTrigger>
-          <TabsTrigger value="dashboard" className="rounded-lg">Dashboard de Equipos</TabsTrigger>
-          <TabsTrigger value="historial" className="rounded-lg">Historial</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-3 bg-slate-200 text-slate-900 p-1 rounded-xl border border-slate-300 h-auto">
+          <TabsTrigger value="ingreso" className="rounded-lg py-2 text-slate-900 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-950 data-[state=active]:shadow-sm">Ingreso de Datos</TabsTrigger>
+          <TabsTrigger value="dashboard" className="rounded-lg py-2 text-slate-900 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-950 data-[state=active]:shadow-sm">Dashboard de Equipos</TabsTrigger>
+          <TabsTrigger value="historial" className="rounded-lg py-2 text-slate-900 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-950 data-[state=active]:shadow-sm">Historial</TabsTrigger>
         </TabsList>
 
         <TabsContent value="ingreso" className="mt-6 space-y-4">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
             <div className="flex justify-end mb-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setShowControlPanel(!showControlPanel)}
-                className="flex items-center gap-2 text-gray-600 bg-white"
+                className="flex items-center gap-2 text-slate-950 border-slate-400 bg-white hover:bg-slate-100 font-semibold"
               >
                 <Settings className="w-4 h-4" />
                 Panel de Control de Vendedores
@@ -723,39 +723,39 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                   exit={{ height: 0, opacity: 0 }}
                   className="overflow-hidden mb-4"
                 >
-                  <Card className="border border-blue-100 bg-blue-50/30">
+                  <Card className="border border-blue-200 bg-blue-50 text-slate-950">
                     <CardHeader className="py-4 pb-0">
-                      <CardTitle className="text-lg flex items-center gap-2">
-                        <Settings className="w-5 h-5 text-blue-600" />
+                      <CardTitle className="text-lg text-slate-950 font-bold flex items-center gap-2">
+                        <Settings className="w-5 h-5 text-blue-700" />
                         Panel de Configuración
                       </CardTitle>
                     </CardHeader>
-                    <CardContent className="py-4">
+                    <CardContent className="py-4 text-slate-950">
                       <Tabs value={activeSettingsTab} onValueChange={setActiveSettingsTab} className="w-full">
-                        <TabsList className="grid w-full grid-cols-3 bg-white/50 border mb-4">
-                          <TabsTrigger value="vendedores">Vendedores</TabsTrigger>
-                          <TabsTrigger value="puntos">Puntos de Encuentro</TabsTrigger>
-                          <TabsTrigger value="metas">Metas de Equipos</TabsTrigger>
+                        <TabsList className="grid w-full grid-cols-3 bg-white text-slate-900 border border-slate-300 mb-4 h-auto p-1">
+                          <TabsTrigger value="vendedores" className="text-slate-900 font-semibold data-[state=active]:bg-blue-700 data-[state=active]:text-white">Vendedores</TabsTrigger>
+                          <TabsTrigger value="puntos" className="text-slate-900 font-semibold data-[state=active]:bg-blue-700 data-[state=active]:text-white">Puntos de Encuentro</TabsTrigger>
+                          <TabsTrigger value="metas" className="text-slate-900 font-semibold data-[state=active]:bg-blue-700 data-[state=active]:text-white">Metas de Equipos</TabsTrigger>
                         </TabsList>
                         
                         <TabsContent value="vendedores" className="space-y-4">
                           <div className="flex items-center gap-3">
-                            <Input 
-                              placeholder="Nombre del nuevo vendedor..." 
-                              value={newVendorName} 
+                            <Input
+                              placeholder="Nombre del nuevo vendedor..."
+                              value={newVendorName}
                               onChange={(e) => setNewVendorName(e.target.value)}
-                              className="max-w-xs bg-white"
+                              className="max-w-xs bg-white text-slate-950 border-slate-400 font-medium placeholder:text-slate-500"
                               onKeyDown={(e) => { if (e.key === 'Enter') handleAddVendor() }}
                             />
-                            <Button onClick={handleAddVendor} className="bg-blue-600">
+                            <Button onClick={handleAddVendor} className="bg-blue-700 hover:bg-blue-800 text-white font-semibold">
                               <Plus className="w-4 h-4 mr-1" /> Agregar
                             </Button>
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {vendedores.map((v, i) => (
-                              <div key={`v-${v}-${i}`} className="bg-white border shadow-sm rounded-full px-3 py-1 text-sm flex items-center gap-2">
+                              <div key={`v-${v}-${i}`} className="bg-white text-slate-950 font-semibold border border-slate-300 shadow-sm rounded-full px-3 py-1 text-sm flex items-center gap-2">
                                 <span>{v}</span>
-                                <button onClick={() => handleRemoveVendor(v)} className="text-red-400 hover:text-red-600 transition-colors">
+                                <button onClick={() => handleRemoveVendor(v)} className="text-red-600 hover:text-red-800 transition-colors">
                                   <Trash2 className="w-4 h-4" />
                                 </button>
                               </div>
@@ -765,26 +765,26 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
 
                         <TabsContent value="puntos" className="space-y-4">
                           <div className="flex items-center gap-3">
-                            <Input 
-                              placeholder="Nuevo punto de encuentro..." 
-                              value={newPuntoLabel} 
+                            <Input
+                              placeholder="Nuevo punto de encuentro..."
+                              value={newPuntoLabel}
                               onChange={(e) => setNewPuntoLabel(e.target.value)}
-                              className="max-w-xs bg-white"
+                              className="max-w-xs bg-white text-slate-950 border-slate-400 font-medium placeholder:text-slate-500"
                               onKeyDown={(e) => { if (e.key === 'Enter') handleAddPunto() }}
                             />
-                            <Button onClick={handleAddPunto} className="bg-blue-600">
+                            <Button onClick={handleAddPunto} className="bg-blue-700 hover:bg-blue-800 text-white font-semibold">
                               <Plus className="w-4 h-4 mr-1" /> Agregar
                             </Button>
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                             {puntos.map((p, i) => (
-                              <div key={`p1-${p.id}-${i}`} className="bg-white border shadow-sm rounded-lg px-3 py-2 flex items-center gap-2">
-                                <Input 
+                              <div key={`p1-${p.id}-${i}`} className="bg-white border border-slate-300 shadow-sm rounded-lg px-3 py-2 flex items-center gap-2">
+                                <Input
                                   value={p.label}
                                   onChange={(e) => handleEditPuntoLabel(p.id, e.target.value)}
-                                  className="h-8 text-sm"
+                                  className="h-8 text-sm bg-white text-slate-950 border-slate-300 font-semibold"
                                 />
-                                <button onClick={() => handleRemovePunto(p.id)} className="text-red-400 hover:text-red-600 transition-colors flex-shrink-0">
+                                <button onClick={() => handleRemovePunto(p.id)} className="text-red-600 hover:text-red-800 transition-colors flex-shrink-0">
                                   <Trash2 className="w-4 h-4" />
                                 </button>
                               </div>
@@ -795,18 +795,18 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                         <TabsContent value="metas" className="space-y-4">
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {equipos.map((eq, i) => (
-                              <div key={`eq1-${eq.id}-${i}`} className="bg-white border shadow-sm rounded-lg p-3">
+                              <div key={`eq1-${eq.id}-${i}`} className="bg-white border border-slate-300 shadow-sm rounded-lg p-3 text-slate-950">
                                 <div className="flex justify-between items-center mb-2">
-                                  <span className="font-medium text-gray-700">{eq.name}</span>
-                                  <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">{eq.members.length} integrantes</span>
+                                  <span className="font-bold text-slate-950">{eq.name}</span>
+                                  <span className="text-xs font-semibold text-slate-800 bg-slate-200 px-2 py-1 rounded-full">{eq.members.length} integrantes</span>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-gray-500">Q</span>
-                                  <Input 
+                                  <span className="text-slate-900 font-bold">Q</span>
+                                  <Input
                                     type="number"
                                     value={eq.meta}
                                     onChange={(e) => handleMetaChange(eq.id, e.target.value)}
-                                    className="h-8"
+                                    className="h-8 bg-white text-slate-950 border-slate-300 font-semibold"
                                   />
                                 </div>
                               </div>
@@ -820,42 +820,43 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
               )}
             </AnimatePresence>
 
-            <Card className="border-none shadow-sm overflow-hidden">
-              <CardContent className="p-0 overflow-x-auto">
+            <Card className="bg-white text-slate-950 border border-slate-200 shadow-sm overflow-hidden">
+              <CardContent className="p-0 overflow-x-auto bg-white text-slate-950">
                 <div className="min-w-[1300px]">
-                  <table className="w-full text-sm text-left">
-                    <thead className="bg-gray-50 text-gray-600 font-medium border-y">
+                  <table className="w-full text-sm text-left text-slate-950">
+                    <thead className="bg-slate-200 text-slate-950 font-bold border-y border-slate-300">
                       <tr>
-                        <th className="px-4 py-3 sticky left-0 bg-gray-50 z-10 w-48 shadow-[1px_0_0_0_#eee]">Vendedor</th>
+                        <th className="px-4 py-3 sticky left-0 bg-slate-200 text-slate-950 z-10 w-48 shadow-[1px_0_0_0_#cbd5e1]">Vendedor</th>
                         {puntos.map((p, i) => (
-                          <th key={`th1-${p.id}-${i}`} className="px-2 py-3 text-center">{p.label}</th>
+                          <th key={`th1-${p.id}-${i}`} className="px-2 py-3 text-center text-slate-950">{p.label}</th>
                         ))}
-                        <th className="px-2 py-3 text-center">Reporte Diario</th>
-                        <th className="px-2 py-3 text-center">Publicación de Estados/Ofertas</th>
-                        <th className="px-2 py-3 text-center">Devoluciones</th>
-                        <th className="px-4 py-3 text-right">Ventas (Q)</th>
-                        <th className="px-4 py-3 text-right">Cobros (Q)</th>
-                        <th className="px-4 py-3">Observaciones</th>
+                        <th className="px-2 py-3 text-center text-slate-950">Reporte Diario</th>
+                        <th className="px-2 py-3 text-center text-slate-950">Publicación de Estados/Ofertas</th>
+                        <th className="px-2 py-3 text-center text-slate-950">Devoluciones</th>
+                        <th className="px-4 py-3 text-right text-slate-950">Ventas (Q)</th>
+                        <th className="px-4 py-3 text-right text-slate-950">Cobros (Q)</th>
+                        <th className="px-4 py-3 text-slate-950">Observaciones</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-slate-200 bg-white text-slate-950">
                       {vendedores.map((vendedor, i) => {
                         const rec = records[vendedor] || INITIAL_RECORD;
                         return (
-                          <tr key={`tr1-${vendedor}-${i}`} className="hover:bg-gray-50 transition-colors">
-                            <td className="px-4 py-3 font-medium text-gray-700 sticky left-0 bg-white/95 backdrop-blur z-10 shadow-[1px_0_0_0_#eee]">
+                          <tr key={`tr1-${vendedor}-${i}`} className="hover:bg-slate-50 transition-colors">
+                            <td className="px-4 py-3 font-bold text-slate-950 sticky left-0 bg-white z-10 shadow-[1px_0_0_0_#cbd5e1]">
                               {vendedor}
                             </td>
                             {puntos.map((p, pIndex) => (
                               <td key={`td1-${vendedor}-${p.id}-${pIndex}`} className="px-2 py-3">
                                 <div className="flex flex-col items-center gap-1">
-                                  <Checkbox 
-                                    checked={!!rec[p.id]} 
-                                    onCheckedChange={(c) => handleRecordChange(vendedor, p.id, c)} 
+                                  <Checkbox
+                                    checked={!!rec[p.id]}
+                                    onCheckedChange={(c) => handleRecordChange(vendedor, p.id, c)}
+                                    className="border-slate-700 bg-white data-[state=checked]:bg-blue-700 data-[state=checked]:text-white"
                                   />
-                                  <Input 
-                                    type="time" 
-                                    className="w-24 text-xs h-8 px-2" 
+                                  <Input
+                                    type="time"
+                                    className="w-24 text-xs h-8 px-2 bg-white text-slate-950 border-slate-300 font-semibold"
                                     value={rec[p.timeId] || ''}
                                     onChange={(e) => handleRecordChange(vendedor, p.timeId, e.target.value)}
                                   />
@@ -864,55 +865,57 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                             ))}
                             <td className="px-2 py-3">
                               <div className="flex flex-col items-center gap-1">
-                                <Checkbox 
-                                  checked={rec.reporteDiario} 
-                                  onCheckedChange={(c) => handleRecordChange(vendedor, 'reporteDiario', c)} 
+                                <Checkbox
+                                  checked={rec.reporteDiario}
+                                  onCheckedChange={(c) => handleRecordChange(vendedor, 'reporteDiario', c)}
+                                  className="border-slate-700 bg-white data-[state=checked]:bg-blue-700 data-[state=checked]:text-white"
                                 />
-                                <Input 
-                                  type="time" 
-                                  className="w-24 text-xs h-8 px-2" 
+                                <Input
+                                  type="time"
+                                  className="w-24 text-xs h-8 px-2 bg-white text-slate-950 border-slate-300 font-semibold"
                                   value={rec.horaReporteDiario || ''}
                                   onChange={(e) => handleRecordChange(vendedor, 'horaReporteDiario', e.target.value)}
                                 />
                               </div>
                             </td>
                             <td className="px-2 py-3 text-center align-top pt-5">
-                              <Checkbox 
-                                checked={rec.publicacion} 
-                                onCheckedChange={(c) => handleRecordChange(vendedor, 'publicacion', c)} 
+                              <Checkbox
+                                checked={rec.publicacion}
+                                onCheckedChange={(c) => handleRecordChange(vendedor, 'publicacion', c)}
+                                className="border-slate-700 bg-white data-[state=checked]:bg-blue-700 data-[state=checked]:text-white"
                               />
                             </td>
                             <td className="px-2 py-3 align-top pt-3">
-                              <Input 
-                                type="text" 
-                                className="w-24 h-8 text-sm" 
+                              <Input
+                                type="text"
+                                className="w-24 h-8 text-sm bg-white text-slate-950 border-slate-300 font-semibold placeholder:text-slate-500"
                                 placeholder="Cant."
                                 value={rec.devoluciones || ''}
                                 onChange={(e) => handleRecordChange(vendedor, 'devoluciones', e.target.value)}
                               />
                             </td>
                             <td className="px-4 py-3 align-top pt-3">
-                              <Input 
-                                type="number" 
-                                className="w-28 text-right ml-auto h-8 text-sm" 
+                              <Input
+                                type="number"
+                                className="w-28 text-right ml-auto h-8 text-sm bg-white text-slate-950 border-slate-300 font-semibold placeholder:text-slate-500"
                                 placeholder="0.00"
                                 value={rec.ventas || ''}
                                 onChange={(e) => handleRecordChange(vendedor, 'ventas', e.target.value)}
                               />
                             </td>
                             <td className="px-4 py-3 align-top pt-3">
-                              <Input 
-                                type="number" 
-                                className="w-28 text-right ml-auto h-8 text-sm" 
+                              <Input
+                                type="number"
+                                className="w-28 text-right ml-auto h-8 text-sm bg-white text-slate-950 border-slate-300 font-semibold placeholder:text-slate-500"
                                 placeholder="0.00"
                                 value={rec.cobros || ''}
                                 onChange={(e) => handleRecordChange(vendedor, 'cobros', e.target.value)}
                               />
                             </td>
                             <td className="px-4 py-3 align-top pt-3">
-                              <Input 
-                                type="text" 
-                                className="w-full h-8 text-sm min-w-[150px]"
+                              <Input
+                                type="text"
+                                className="w-full h-8 text-sm min-w-[150px] bg-white text-slate-950 border-slate-300 font-semibold placeholder:text-slate-500"
                                 placeholder="Observaciones..."
                                 value={rec.observaciones || ''}
                                 onChange={(e) => handleRecordChange(vendedor, 'observaciones', e.target.value)}
@@ -942,41 +945,41 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
               const deficit = isGoalReached ? 0 : equipo.meta - teamVentas;
 
               return (
-                <Card key={`card-${equipo.id}-${eqIndex}`} className="border-gray-100 shadow-sm overflow-hidden flex flex-col">
-                  <div className="bg-gray-50 px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-                    <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                      <Users className="w-5 h-5 text-blue-600" />
+                <Card key={`card-${equipo.id}-${eqIndex}`} className="bg-white text-slate-950 border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                  <div className="bg-slate-100 px-6 py-4 border-b border-slate-200 flex justify-between items-center text-slate-950">
+                    <h3 className="font-bold text-slate-950 flex items-center gap-2">
+                      <Users className="w-5 h-5 text-blue-700" />
                       {equipo.name}
                     </h3>
                     <div className="text-right">
-                      <p className="text-xs text-gray-500 uppercase tracking-wider font-medium">Meta</p>
-                      <p className="font-bold text-gray-800">Q{equipo.meta.toLocaleString('es-GT')}</p>
+                      <p className="text-xs text-slate-800 uppercase tracking-wider font-bold">Meta</p>
+                      <p className="font-bold text-slate-950">Q{equipo.meta.toLocaleString('es-GT')}</p>
                     </div>
                   </div>
-                  <CardContent className="p-6 flex-1 flex flex-col">
+                  <CardContent className="p-6 flex-1 flex flex-col bg-white text-slate-950">
                     <div className="mb-6">
                       <div className="flex justify-between items-end mb-2">
                         <div>
-                          <p className="text-sm text-gray-500">Ventas Actuales</p>
-                          <p className={`text-2xl font-bold ${isGoalReached ? 'text-green-600' : 'text-gray-800'}`}>
+                          <p className="text-sm font-semibold text-slate-800">Ventas Actuales</p>
+                          <p className={`text-2xl font-bold ${isGoalReached ? 'text-green-800' : 'text-slate-950'}`}>
                             Q{teamVentas.toLocaleString('es-GT', {minimumFractionDigits: 2})}
                           </p>
                         </div>
                         <div className="text-right">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${isGoalReached ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${isGoalReached ? 'bg-green-100 text-green-900' : 'bg-blue-100 text-blue-900'}`}>
                             {percentage}%
                           </span>
                         </div>
                       </div>
-                      <Progress value={parseFloat(percentage)} className="h-2" />
+                      <Progress value={parseFloat(percentage)} className="h-2 bg-slate-200 [&>div]:bg-blue-700" />
                       
                       {!isGoalReached ? (
-                        <p className="text-xs text-red-500 mt-2 flex items-center gap-1">
+                        <p className="text-xs font-semibold text-red-700 mt-2 flex items-center gap-1">
                           <TrendingDown className="w-3 h-3" />
                           Déficit: Q{deficit.toLocaleString('es-GT', {minimumFractionDigits: 2})}
                         </p>
                       ) : (
-                        <p className="text-xs text-green-600 mt-2 flex items-center gap-1">
+                        <p className="text-xs font-semibold text-green-800 mt-2 flex items-center gap-1">
                           <CheckCircle className="w-3 h-3" />
                           Meta superada por Q{(teamVentas - equipo.meta).toLocaleString('es-GT', {minimumFractionDigits: 2})}
                         </p>
@@ -984,7 +987,7 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                     </div>
 
                     <div className="mt-auto space-y-3">
-                      <p className="text-sm font-medium text-gray-700 border-b pb-2">Integrantes y Aporte</p>
+                      <p className="text-sm font-bold text-slate-950 border-b border-slate-200 pb-2">Integrantes y Aporte</p>
                       {equipo.members.map((member, mIndex) => {
                         const memberVentas = parseFloat(records[member]?.ventas) || 0;
                         const memberAporte = teamVentas > 0 ? ((memberVentas / teamVentas) * 100).toFixed(1) : 0;
@@ -992,16 +995,16 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                         return (
                           <div key={`member-${equipo.id}-${member}-${mIndex}`} className="flex items-center justify-between group">
                             <div className="flex items-center gap-3">
-                              <Avatar className="h-8 w-8 border border-gray-100">
-                                <AvatarFallback className="bg-blue-50 text-blue-700 text-xs font-medium">
+                              <Avatar className="h-8 w-8 border border-slate-300">
+                                <AvatarFallback className="bg-blue-100 text-blue-950 text-xs font-bold">
                                   {member.split(' ').map(n => n[0]).join('').substring(0,2)}
                                 </AvatarFallback>
                               </Avatar>
-                              <span className="text-sm text-gray-600 group-hover:text-gray-900 transition-colors">{member}</span>
+                              <span className="text-sm font-medium text-slate-900 group-hover:text-black transition-colors">{member}</span>
                             </div>
                             <div className="text-right">
-                              <p className="text-sm font-medium text-gray-800">Q{memberVentas.toLocaleString('es-GT')}</p>
-                              <p className="text-xs text-gray-400">{memberAporte}%</p>
+                              <p className="text-sm font-bold text-slate-950">Q{memberVentas.toLocaleString('es-GT')}</p>
+                              <p className="text-xs font-semibold text-slate-700">{memberAporte}%</p>
                             </div>
                           </div>
                         );
@@ -1017,110 +1020,111 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
 
         <TabsContent value="historial" className="mt-6">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
-          <Card className="border-gray-100 shadow-sm">
-            <CardHeader className="border-b bg-gray-50">
+          <Card className="bg-white text-slate-950 border-slate-200 shadow-sm">
+            <CardHeader className="border-b bg-slate-100 text-slate-950">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                  <CardTitle>Historial de Supervisiones</CardTitle>
-                  <CardDescription>Consulta y exporta los registros diarios guardados</CardDescription>
+                  <CardTitle className="text-slate-950 font-bold">Historial de Supervisiones</CardTitle>
+                  <CardDescription className="text-slate-800 font-medium">Consulta y exporta los registros diarios guardados</CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <div className="relative">
-                    <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                    <Input 
-                      type="text" 
-                      placeholder="Buscar vendedor..." 
-                      className="pl-9 w-48"
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-700" />
+                    <Input
+                      type="text"
+                      placeholder="Buscar vendedor..."
+                      className="pl-9 w-48 bg-white text-slate-950 border-slate-400 font-medium placeholder:text-slate-500"
                       value={filterVendor}
                       onChange={(e) => setFilterVendor(e.target.value)}
                     />
                   </div>
-                  <div className="flex items-center gap-2 bg-white rounded-md border p-1">
-                    <span className="text-xs text-gray-500 ml-2">Desde:</span>
-                    <Input 
-                      type="date" 
+                  <div className="flex items-center gap-2 bg-white text-slate-950 rounded-md border border-slate-400 p-1">
+                    <span className="text-xs font-bold text-slate-900 ml-2">Desde:</span>
+                    <Input
+                      type="date"
                       value={filterStartDate}
                       onChange={(e) => setFilterStartDate(e.target.value)}
-                      className="w-32 h-8 border-none shadow-none"
+                      className="w-32 h-8 border-none shadow-none bg-white text-slate-950 font-semibold"
                     />
-                    <span className="text-xs text-gray-500">Hasta:</span>
-                    <Input 
-                      type="date" 
+                    <span className="text-xs font-bold text-slate-900">Hasta:</span>
+                    <Input
+                      type="date"
                       value={filterEndDate}
                       onChange={(e) => setFilterEndDate(e.target.value)}
-                      className="w-32 h-8 border-none shadow-none"
+                      className="w-32 h-8 border-none shadow-none bg-white text-slate-950 font-semibold"
                     />
                   </div>
-                  <Button onClick={handleExportFilteredExcel} className="bg-green-600 hover:bg-green-700 h-10 ml-2">
+                  <Button onClick={handleExportFilteredExcel} className="bg-green-700 hover:bg-green-800 text-white font-bold h-10 ml-2">
                     <Download className="w-4 h-4 mr-2" />
                     Exportar Todo
                   </Button>
                   {(filterStartDate || filterEndDate || filterVendor) && (
-                    <Button variant="ghost" onClick={() => { setFilterStartDate(''); setFilterEndDate(''); setFilterVendor(''); }} className="px-2 text-red-500 hover:text-red-700">
+                    <Button variant="ghost" onClick={() => { setFilterStartDate(''); setFilterEndDate(''); setFilterVendor(''); }} className="px-2 text-red-700 hover:text-red-900 font-semibold">
                       Limpiar
                     </Button>
                   )}
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-6">
+            <CardContent className="p-6 bg-white text-slate-950">
               {filteredHistory.length > 0 && (
-                <div className="mb-8 p-4 border rounded-xl bg-white shadow-sm">
-                  <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-blue-600" />
+                <div className="mb-8 p-4 border border-slate-200 rounded-xl bg-white text-slate-950 shadow-sm">
+                  <h3 className="font-bold text-slate-950 mb-4 flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-blue-700" />
                     Gráfica de Ventas y Cobros (Filtrados)
                   </h3>
                   <div className="h-72 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                        <XAxis dataKey="fecha" tick={{fill: '#6B7280', fontSize: 12}} />
-                        <YAxis tick={{fill: '#6B7280', fontSize: 12}} tickFormatter={(value) => `Q${value}`} />
-                        <RechartsTooltip 
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#CBD5E1" />
+                        <XAxis dataKey="fecha" tick={{fill: '#0F172A', fontSize: 12}} />
+                        <YAxis tick={{fill: '#0F172A', fontSize: 12}} tickFormatter={(value) => `Q${value}`} />
+                        <RechartsTooltip
                           formatter={(value) => [`Q${value.toLocaleString('es-GT')}`, undefined]}
-                          contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
+                          contentStyle={{borderRadius: '8px', border: '1px solid #cbd5e1', color: '#0f172a', backgroundColor: '#ffffff', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
                         />
-                        <Legend wrapperStyle={{paddingTop: '20px'}} />
-                        <Bar dataKey="Ventas" fill="#3B82F6" radius={[4, 4, 0, 0]} barSize={30} />
-                        <Bar dataKey="Cobros" fill="#10B981" radius={[4, 4, 0, 0]} barSize={30} />
+                        <Legend wrapperStyle={{paddingTop: '20px', color: '#0F172A'}} />
+                        <Bar dataKey="Ventas" fill="#1D4ED8" radius={[4, 4, 0, 0]} barSize={30} />
+                        <Bar dataKey="Cobros" fill="#047857" radius={[4, 4, 0, 0]} barSize={30} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
               )}
               {filteredHistory.length === 0 ? (
-                <div className="p-8 text-center text-gray-500">
-                  <History className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                <div className="p-8 text-center text-slate-800 font-medium">
+                  <History className="w-12 h-12 mx-auto mb-3 text-slate-600" />
                   <p>No hay registros en el historial para los filtros seleccionados.</p>
                 </div>
               ) : (
-                <div className="divide-y divide-gray-100">
+                <div className="divide-y divide-slate-200">
                   {filteredHistory.map((entry, hIndex) => (
-                    <div key={`hist-${entry.id}-${hIndex}`} className="p-6 hover:bg-gray-50 transition-colors">
+                    <div key={`hist-${entry.id}-${hIndex}`} className="p-6 hover:bg-slate-50 transition-colors text-slate-950">
                       <div className="flex justify-between items-center mb-4">
                         <div className="flex items-center gap-3">
-                          <div className="bg-blue-100 p-2 rounded-lg text-blue-700">
+                          <div className="bg-blue-100 p-2 rounded-lg text-blue-900">
                             <Calendar className="w-5 h-5" />
                           </div>
                           <div>
-                            <h4 className="font-bold text-gray-800">Registro del {entry.date}</h4>
-                            <p className="text-xs text-gray-500">Guardado el {new Date(entry.timestamp).toLocaleString('es-GT')}</p>
+                            <h4 className="font-bold text-slate-950">Registro del {entry.date}</h4>
+                            <p className="text-xs font-medium text-slate-800">Guardado el {new Date(entry.timestamp).toLocaleString('es-GT')}</p>
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          <Button 
-                            variant="outline" 
+                          <Button
+                            variant="outline"
                             size="sm"
                             onClick={() => handleExportExcel(entry, `Supervision_${entry.date}`)}
+                            className="bg-white text-slate-950 border-slate-400 font-semibold hover:bg-slate-100"
                           >
                             <Download className="w-4 h-4 mr-2" />
                             Exportar Excel
                           </Button>
-                          <Button 
-                            variant="destructive" 
+                          <Button
+                            variant="destructive"
                             size="sm"
                             onClick={() => handleDeleteRecord(entry.id)}
-                            className="bg-red-500 hover:bg-red-600 text-white"
+                            className="bg-red-600 hover:bg-red-700 text-white font-semibold"
                           >
                             <Trash2 className="w-4 h-4 mr-2" />
                             Eliminar
@@ -1129,8 +1133,8 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                       </div>
                       
                       <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left">
-                          <thead className="bg-gray-100 text-gray-600 font-medium">
+                        <table className="w-full text-sm text-left text-slate-950">
+                          <thead className="bg-slate-200 text-slate-950 font-bold">
                             <tr>
                               <th className="px-3 py-2 rounded-tl-lg">Vendedor</th>
                               <th className="px-3 py-2 text-right">Ventas (Q)</th>
@@ -1144,7 +1148,7 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                               <th className="px-3 py-2 rounded-tr-lg">Observaciones</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-gray-100">
+                          <tbody className="divide-y divide-slate-200 text-slate-950">
                             {Object.entries(entry.records || {})
                               .filter(([vend, data]) => {
                                 if (filterVendor && !vend.toLowerCase().includes(filterVendor.toLowerCase())) return false;
@@ -1152,18 +1156,18 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                               })
                               .map(([vendedor, data], vIndex) => (
                               <tr key={`tr2-${entry.id}-${vendedor}-${vIndex}`}>
-                                <td className="px-3 py-2 font-medium text-gray-700">{vendedor}</td>
-                                <td className="px-3 py-2 text-right font-medium">Q{parseFloat(data.ventas || 0).toLocaleString('es-GT')}</td>
-                                <td className="px-3 py-2 text-right">Q{parseFloat(data.cobros || 0).toLocaleString('es-GT')}</td>
+                                <td className="px-3 py-2 font-bold text-slate-950">{vendedor}</td>
+                                <td className="px-3 py-2 text-right font-semibold text-slate-950">Q{parseFloat(data.ventas || 0).toLocaleString('es-GT')}</td>
+                                <td className="px-3 py-2 text-right font-medium text-slate-950">Q{parseFloat(data.cobros || 0).toLocaleString('es-GT')}</td>
                                 {(entry.puntos || DEFAULT_PUNTOS).map((p, pIndex) => (
-                                  <td key={`td2-${entry.id}-${vendedor}-${p.id}-${pIndex}`} className="px-3 py-2 text-center">
+                                  <td key={`td2-${entry.id}-${vendedor}-${p.id}-${pIndex}`} className="px-3 py-2 text-center text-slate-900">
                                     {data[p.id] ? `✅ ${data[p.timeId] || ''}` : '❌'}
                                   </td>
                                 ))}
-                                <td className="px-3 py-2 text-center">{data.reporteDiario ? `✅ ${data.horaReporteDiario || ''}` : '❌'}</td>
-                                <td className="px-3 py-2 text-center">{data.publicacion ? '✅' : '❌'}</td>
-                                <td className="px-3 py-2 text-center">{data.devoluciones || '-'}</td>
-                                <td className="px-3 py-2 text-gray-500 max-w-[200px] truncate" title={data.observaciones}>
+                                <td className="px-3 py-2 text-center text-slate-900">{data.reporteDiario ? `✅ ${data.horaReporteDiario || ''}` : '❌'}</td>
+                                <td className="px-3 py-2 text-center text-slate-900">{data.publicacion ? '✅' : '❌'}</td>
+                                <td className="px-3 py-2 text-center text-slate-900">{data.devoluciones || '-'}</td>
+                                <td className="px-3 py-2 text-slate-800 max-w-[200px] truncate" title={data.observaciones}>
                                   {data.observaciones || '-'}
                                 </td>
                               </tr>
