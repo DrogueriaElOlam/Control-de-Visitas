@@ -76,15 +76,16 @@ export default function VendorReportModal({
   const isSuper = isAdmin || isSuperUser(currentUser) || (currentUser?.name && normalizeText(currentUser.name).includes('antonio celada')) || currentUser?.role === 'supervisor';
   const todayStr = getLocalDateString();
   const savedReportRecovery = loadModuleRecoveryState('vendor_report_state', currentUser) || {};
+  const isSameDayRecovery = savedReportRecovery.recoveryDate === todayStr;
 
   // Vendor selection (Para Antonio Celada o vendedor regular, predeterminar estrictamente a sí mismo)
   const [selectedVendorName, setSelectedVendorName] = useState(() => {
     // Si el usuario es supervisor Antonio Celada, predeterminar directamente a sí mismo para su reporte personal
     if (currentUser?.name && normalizeText(currentUser.name).includes('antonio celada')) {
-      return savedReportRecovery.selectedVendorName || currentUser.name;
+      return (isSameDayRecovery && savedReportRecovery.selectedVendorName) || currentUser.name;
     }
     if (!isSuper && currentUser?.name) return currentUser.name;
-    if (isSuper && savedReportRecovery.selectedVendorName) return savedReportRecovery.selectedVendorName;
+    if (isSuper && isSameDayRecovery && savedReportRecovery.selectedVendorName) return savedReportRecovery.selectedVendorName;
     // Si el usuario actual tiene visitas registradas, preferir su propio nombre
     if (currentUser?.name && visits.some(v => v.vendorName && normalizeText(v.vendorName) === normalizeText(currentUser.name))) {
       return currentUser.name;
@@ -105,14 +106,14 @@ export default function VendorReportModal({
     return dates;
   }, [visits, selectedVendorName]);
 
-  // Report configuration state
-  const [periodType, setPeriodType] = useState(() => savedReportRecovery.periodType || 'daily'); // 'daily' | 'weekly' | 'monthly' | 'custom' | 'all'
+  // Report configuration state (siempre inicia en Diario y fecha de HOY al cambiar de día)
+  const [periodType, setPeriodType] = useState(() => (isSameDayRecovery && savedReportRecovery.periodType) || 'daily'); // 'daily' | 'weekly' | 'monthly' | 'custom' | 'all'
   
-  // Initialize date to today (o última fecha consultada tras reinicio)
-  const [selectedDate, setSelectedDate] = useState(() => savedReportRecovery.selectedDate || todayStr);
+  // Initialize date to today (solo conservar filtro consultado si es del mismo día)
+  const [selectedDate, setSelectedDate] = useState(() => (isSameDayRecovery && savedReportRecovery.selectedDate) || todayStr);
 
   const [selectedWeekStart, setSelectedWeekStart] = useState(() => {
-    if (savedReportRecovery.selectedWeekStart) return savedReportRecovery.selectedWeekStart;
+    if (isSameDayRecovery && savedReportRecovery.selectedWeekStart) return savedReportRecovery.selectedWeekStart;
     const today = getLocalDateString();
     const [y, m, d] = today.split('-').map(Number);
     const dateObj = new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
@@ -123,13 +124,13 @@ export default function VendorReportModal({
   });
 
   const [selectedMonth, setSelectedMonth] = useState(() => {
-    if (savedReportRecovery.selectedMonth) return savedReportRecovery.selectedMonth;
+    if (isSameDayRecovery && savedReportRecovery.selectedMonth) return savedReportRecovery.selectedMonth;
     const today = getLocalDateString();
     return today.slice(0, 7);
   });
 
-  const [customStartDate, setCustomStartDate] = useState(() => savedReportRecovery.customStartDate || todayStr);
-  const [customEndDate, setCustomEndDate] = useState(() => savedReportRecovery.customEndDate || todayStr);
+  const [customStartDate, setCustomStartDate] = useState(() => (isSameDayRecovery && savedReportRecovery.customStartDate) || todayStr);
+  const [customEndDate, setCustomEndDate] = useState(() => (isSameDayRecovery && savedReportRecovery.customEndDate) || todayStr);
 
   // Metadata overrides (prefilled but customizable)
   const currentVendorData = vendors.find(v => v.name === selectedVendorName) || currentUser;
@@ -197,24 +198,25 @@ export default function VendorReportModal({
   };
 
   // Quick Inline Visit Entry Form State
-  const [showQuickForm, setShowQuickForm] = useState(() => Boolean(savedReportRecovery.showQuickForm));
-  const [qCode, setQCode] = useState(() => savedReportRecovery.qCode || '');
-  const [qName, setQName] = useState(() => savedReportRecovery.qName || '');
-  const [qSector, setQSector] = useState(() => savedReportRecovery.qSector || routeInput);
-  const [qVisitType, setQVisitType] = useState(() => savedReportRecovery.qVisitType || 'presencial');
-  const [qClientType, setQClientType] = useState(() => savedReportRecovery.qClientType || 'propio');
-  const [qPeriod, setQPeriod] = useState(() => savedReportRecovery.qPeriod || 'AM');
-  const [qHasSale, setQHasSale] = useState(() => Boolean(savedReportRecovery.qHasSale));
-  const [qSaleType, setQSaleType] = useState(() => savedReportRecovery.qSaleType || 'presencial');
-  const [qSaleAmount, setQSaleAmount] = useState(() => savedReportRecovery.qSaleAmount || '');
-  const [qHasCollection, setQHasCollection] = useState(() => Boolean(savedReportRecovery.qHasCollection));
-  const [qCollType, setQCollType] = useState(() => savedReportRecovery.qCollType || 'Transferencia');
-  const [qCollAmount, setQCollAmount] = useState(() => savedReportRecovery.qCollAmount || '');
-  const [qObs, setQObs] = useState(() => savedReportRecovery.qObs || '');
+  const [showQuickForm, setShowQuickForm] = useState(() => Boolean(isSameDayRecovery && savedReportRecovery.showQuickForm));
+  const [qCode, setQCode] = useState(() => (isSameDayRecovery && savedReportRecovery.qCode) || '');
+  const [qName, setQName] = useState(() => (isSameDayRecovery && savedReportRecovery.qName) || '');
+  const [qSector, setQSector] = useState(() => (isSameDayRecovery && savedReportRecovery.qSector) || routeInput);
+  const [qVisitType, setQVisitType] = useState(() => (isSameDayRecovery && savedReportRecovery.qVisitType) || 'presencial');
+  const [qClientType, setQClientType] = useState(() => (isSameDayRecovery && savedReportRecovery.qClientType) || 'propio');
+  const [qPeriod, setQPeriod] = useState(() => (isSameDayRecovery && savedReportRecovery.qPeriod) || 'AM');
+  const [qHasSale, setQHasSale] = useState(() => Boolean(isSameDayRecovery && savedReportRecovery.qHasSale));
+  const [qSaleType, setQSaleType] = useState(() => (isSameDayRecovery && savedReportRecovery.qSaleType) || 'presencial');
+  const [qSaleAmount, setQSaleAmount] = useState(() => (isSameDayRecovery && savedReportRecovery.qSaleAmount) || '');
+  const [qHasCollection, setQHasCollection] = useState(() => Boolean(isSameDayRecovery && savedReportRecovery.qHasCollection));
+  const [qCollType, setQCollType] = useState(() => (isSameDayRecovery && savedReportRecovery.qCollType) || 'Transferencia');
+  const [qCollAmount, setQCollAmount] = useState(() => (isSameDayRecovery && savedReportRecovery.qCollAmount) || '');
+  const [qObs, setQObs] = useState(() => (isSameDayRecovery && savedReportRecovery.qObs) || '');
 
-  // Auto-guardar configuración de filtros y borrador rápido del reporte ante cierres inesperados
+  // Auto-guardar configuración de filtros y borrador rápido del reporte solo dentro del mismo día calendario
   useEffect(() => {
     saveModuleRecoveryState('vendor_report_state', {
+      recoveryDate: getLocalDateString(),
       selectedVendorName,
       periodType,
       selectedDate,
@@ -825,7 +827,10 @@ export default function VendorReportModal({
   const cleanVendor = getCleanVendorName();
 
   // Helper to generate exact file name: Reporte_Visitas_[NombreVendedor]_[Fecha].html
-  const getHtmlFileName = () => `Reporte_Visitas_${cleanVendor}_${todayStr}.html`;
+  const getHtmlFileName = () => {
+    const fileDate = periodType === 'daily' && selectedDate ? selectedDate : getLocalDateString();
+    return `Reporte_Visitas_${cleanVendor}_${fileDate}.html`;
+  };
 
   // Auto-download standalone HTML file directly
   const handleDownloadHTML = () => {
@@ -1511,12 +1516,24 @@ export default function VendorReportModal({
                   {periodType === 'all' && 'Período'}
                 </label>
                 {periodType === 'daily' && (
-                  <input
-                    type="date"
-                    value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-semibold dark:text-white"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value || getLocalDateString())}
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-semibold dark:text-white"
+                    />
+                    {selectedDate !== todayStr && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDate(todayStr)}
+                        className="px-2.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs whitespace-nowrap cursor-pointer"
+                        title="Volver a la fecha de hoy"
+                      >
+                        Hoy
+                      </button>
+                    )}
+                  </div>
                 )}
                 {periodType === 'weekly' && (
                   <input

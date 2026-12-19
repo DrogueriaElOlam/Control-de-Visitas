@@ -1,7 +1,7 @@
 // Generador autónomo del Reporte Diario / Periódico en HTML de Droguería El Olam
-// - 100% autocontenido (sin CDN externos): las gráficas son SVG vectoriales inline que funcionan
-//   incluso sin conexión a internet, en WhatsApp, Visor HTML de Android, iOS QuickLook y navegadores.
-// - 100% adaptable a la pantalla del teléfono con zoom habilitado (pinch-to-zoom + controles +/-).
+// - Formato clásico completo de página (como el lunes): se visualiza completo en pantalla del teléfono
+//   y permite hacer zoom libre abriendo los dedos (pinch-to-zoom) sin botones artificiales.
+// - Gráficas vectoriales SVG 100% autocontenidas (sin CDN externo) para que siempre aparezcan en el teléfono.
 
 const DEFAULT_PALETTE = [
   '#1e40af',
@@ -268,10 +268,10 @@ export function buildVendorReportHTML({
   }).join('');
 
   const cashReportsHtml = (vendorCashReports && vendorCashReports.length > 0) ? `
-    <div style="margin-top: 22px; margin-bottom: 22px;">
-      <div class="section-header-bar" style="color: #1e40af; border-bottom: 2px solid #bfdbfe;">
+    <div style="margin-top: 25px; margin-bottom: 25px;">
+      <div style="font-weight: 800; font-size: 13px; color: #1e40af; text-transform: uppercase; border-bottom: 2px solid #bfdbfe; padding-bottom: 6px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
         <span>Reporte Cobros en Efectivo (${vendorCashReports.length} ${vendorCashReports.length === 1 ? 'cuadro preparado' : 'cuadros preparados'})</span>
-        <span class="section-header-sub">Boletas &amp; Depósitos Bancarios</span>
+        <span style="font-size: 11px; color: #64748b; font-weight: normal;">Boletas &amp; Depósitos Bancarios</span>
       </div>
 
       <div class="cash-reports-grid ${vendorCashReports.length === 1 ? 'single-cash' : ''}">
@@ -286,32 +286,30 @@ export function buildVendorReportHTML({
                 <span class="cash-date-pill">Fecha: ${escapeHtml(cr.date || '—')}</span>
               </div>
 
-              <div class="cash-table-wrap">
-                <table class="cash-table">
-                  <thead>
+              <table class="cash-table">
+                <thead>
+                  <tr>
+                    <th style="width: 45px; text-align: center;">No.</th>
+                    <th>Boleta</th>
+                    <th>Banco</th>
+                    <th style="text-align: right;">Monto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items.map(item => `
                     <tr>
-                      <th style="width: 42px; text-align: center;">No.</th>
-                      <th>Boleta</th>
-                      <th>Banco</th>
-                      <th style="text-align: right;">Monto</th>
+                      <td style="text-align: center; font-weight: bold; color: #64748b;">${escapeHtml(item.no)}</td>
+                      <td style="font-family: monospace; font-size: 12px;">${escapeHtml(item.boleta || '—')}</td>
+                      <td>${escapeHtml(item.banco || '—')}</td>
+                      <td style="text-align: right; font-weight: bold; color: #0f172a;">Q${escapeHtml(formatQ(item.monto || 0))}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    ${items.map(item => `
-                      <tr>
-                        <td style="text-align: center; font-weight: bold; color: #64748b;">${escapeHtml(item.no)}</td>
-                        <td style="font-family: monospace;">${escapeHtml(item.boleta || '—')}</td>
-                        <td>${escapeHtml(item.banco || '—')}</td>
-                        <td style="text-align: right; font-weight: bold; color: #0f172a;">Q${escapeHtml(formatQ(item.monto || 0))}</td>
-                      </tr>
-                    `).join('')}
-                    <tr class="cash-total-row">
-                      <td colspan="3" style="text-align: right; text-transform: uppercase;">Total</td>
-                      <td style="text-align: right; color: #059669; font-size: 13px;">Q${escapeHtml(formatQ(totalMonto))}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                  `).join('')}
+                  <tr class="cash-total-row">
+                    <td colspan="3" style="text-align: right; text-transform: uppercase;">Total</td>
+                    <td style="text-align: right; color: #059669; font-size: 13px;">Q${escapeHtml(formatQ(totalMonto))}</td>
+                  </tr>
+                </tbody>
+              </table>
 
               <div class="cash-obs">
                 <strong>Observaciones:</strong>
@@ -368,269 +366,118 @@ export function buildVendorReportHTML({
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.2, maximum-scale=6.0, user-scalable=yes">
+  <meta name="viewport" content="width=1024, minimum-scale=0.1, maximum-scale=10.0, user-scalable=yes">
   <title>${safePeriodTitle} - ${safeVendorName}</title>
   <style>
     * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
+    body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      padding: 20px;
       color: #1e293b;
-      background: #f1f5f9;
-      -webkit-text-size-adjust: 100%;
-    }
-    .top-actions {
-      position: sticky;
-      top: 0;
-      z-index: 9999;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-      color: #ffffff;
-      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.25);
-    }
-    .top-actions-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-    .zoom-pill {
-      display: inline-flex;
-      align-items: center;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      border-radius: 8px;
-      padding: 2px;
-      gap: 2px;
-    }
-    .zoom-btn {
-      background: transparent;
-      color: #ffffff;
-      border: none;
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-weight: 800;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .zoom-btn:hover, .zoom-btn:active { background: rgba(255, 255, 255, 0.22); }
-    .zoom-level {
-      font-size: 12px;
-      font-weight: 800;
-      padding: 0 6px;
-      min-width: 44px;
-      text-align: center;
-      color: #e2e8f0;
-    }
-    .action-btn {
-      background: #2563eb;
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 7px 12px;
-      border-radius: 8px;
-      font-weight: 700;
-      cursor: pointer;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-    .action-btn:hover { background: #1d4ed8; }
-    .action-btn.active { background: #f59e0b; color: #0f172a; border-color: #fbbf24; }
-    .action-btn.print-btn { background: #059669; }
-    .action-btn.print-btn:hover { background: #047857; }
-    .action-btn.close-btn { background: #dc2626; }
-    .action-btn.close-btn:hover { background: #b91c1c; }
-
-    #reportZoomRoot {
-      padding: 16px;
-      transform-origin: top left;
-    }
-    .report-container {
-      max-width: 1100px;
-      width: 100%;
-      margin: 0 auto;
-      background: #ffffff;
-      padding: 22px;
-      border-radius: 14px;
-      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+      background: #fff;
+      margin: 0;
     }
     .header {
       text-align: center;
-      margin-bottom: 18px;
+      margin-bottom: 20px;
       border-bottom: 3px solid #1e40af;
-      padding-bottom: 14px;
+      padding-bottom: 15px;
       position: relative;
     }
+    .top-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-bottom: 15px;
+      padding: 10px;
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .action-btn {
+      background: #1e40af;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .action-btn:hover { background: #1d4ed8; }
     .logo {
-      max-width: 140px;
+      max-width: 150px;
       height: auto;
-      margin: 0 auto 8px;
+      margin: 0 auto 10px;
       display: block;
     }
-    h1 { color: #1e40af; text-align: center; margin: 4px 0; font-size: 23px; font-weight: 800; letter-spacing: -0.4px; }
-    h2 { color: #1e40af; text-align: center; margin: 0; font-size: 15px; font-weight: 700; text-transform: uppercase; }
+    h1 { color: #1e40af; text-align: center; margin: 5px 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+    h2 { color: #1e40af; text-align: center; margin-top: 0; font-size: 16px; font-weight: 600; text-transform: uppercase; }
     .info {
-      margin: 16px 0;
+      margin: 20px 0;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
-      padding: 14px 16px;
+      padding: 15px 20px;
       border-radius: 10px;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
     .info p { margin: 0; font-size: 13px; color: #334155; }
     .info strong { font-weight: 700; color: #0f172a; }
-
-    .section-title-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .mobile-table-hint {
-      display: none;
-      font-size: 11px;
-      font-weight: 700;
-      color: #1d4ed8;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-    .table-responsive {
-      width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #ffffff;
-      margin: 8px 0 20px 0;
-    }
-    table.visits-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 0;
-      font-size: 10px;
-    }
-    table.visits-table th {
-      background: #1e40af;
-      color: #ffffff;
-      padding: 7px 5px;
-      text-align: left;
-      font-size: 9px;
-      font-weight: bold;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-    table.visits-table td {
-      border: 1px solid #cbd5e1;
-      padding: 6px 5px;
-      font-size: 9.5px;
-      vertical-align: top;
-    }
-    table.visits-table tr:nth-child(even) { background: #f8fafc; }
-    table.visits-table.fit-compact th,
-    table.visits-table.fit-compact td {
-      font-size: 6.5px;
-      padding: 3px 2px;
-      white-space: normal;
-      word-break: break-word;
-    }
+    table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 8.5px; }
+    th { background: #1e40af; color: white; padding: 7px 4px; text-align: left; font-size: 8.5px; font-weight: bold; text-transform: uppercase; }
+    td { border: 1px solid #cbd5e1; padding: 6px 4px; font-size: 8.5px; vertical-align: top; }
+    tr:nth-child(even) { background: #f8fafc; }
     .totals { background: #dbeafe !important; font-weight: bold; font-size: 11px; }
-
-    .summary { background: #eff6ff; border: 1px solid #bfdbfe; padding: 14px; border-radius: 10px; margin: 18px 0; }
-    .summary h3 { margin: 0 0 10px 0; color: #1e40af; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; }
-    .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-    .summary-item { text-align: center; padding: 10px 6px; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.04); min-width: 0; }
-    .summary-item .label { font-size: 10px; color: #64748b; display: block; margin-bottom: 4px; font-weight: 600; text-transform: uppercase; word-break: break-word; }
-    .summary-item .value { font-size: 13.5px; font-weight: 800; color: #1e40af; word-break: break-word; }
-
-    .section-header-bar {
-      font-weight: 800;
-      font-size: 12.5px;
-      text-transform: uppercase;
-      padding-bottom: 6px;
-      margin-bottom: 12px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-    }
-    .section-header-sub { font-size: 11px; color: #64748b; font-weight: normal; text-transform: none; }
+    .summary { background: #eff6ff; border: 1px solid #bfdbfe; padding: 16px; border-radius: 10px; margin: 20px 0; }
+    .summary h3 { margin: 0 0 12px 0; color: #1e40af; font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .summary-item { text-align: center; padding: 10px 8px; background: white; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+    .summary-item .label { font-size: 10px; color: #64748b; display: block; margin-bottom: 4px; font-weight: 600; text-transform: uppercase; }
+    .summary-item .value { font-size: 14px; font-weight: 800; color: #1e40af; }
 
     .cash-reports-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 20px;
     }
     .cash-reports-grid.single-cash { grid-template-columns: 1fr; }
-    .cash-card { border: 2px solid #1e3a8a; border-radius: 8px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.06); min-width: 0; }
-    .cash-card-header { background: #1e3a8a; color: #ffffff; padding: 9px 12px; font-weight: bold; font-size: 12.5px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+    .cash-card { border: 2px solid #1e3a8a; border-radius: 8px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .cash-card-header { background: #1e3a8a; color: white; padding: 9px 14px; font-weight: bold; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
     .cash-date-pill { background: rgba(255,255,255,0.22); padding: 2px 8px; border-radius: 4px; font-size: 11px; }
-    .cash-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .cash-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 11.5px; margin: 0; }
-    .cash-table th { background: #f1f5f9; border-bottom: 1px solid #cbd5e1; color: #1e293b; padding: 7px 8px; border-right: 1px solid #e2e8f0; }
-    .cash-table td { padding: 6px 8px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #e2e8f0; }
+    .cash-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; margin: 0; }
+    .cash-table th { background: #f1f5f9; border-bottom: 1px solid #cbd5e1; color: #1e293b; padding: 7px 10px; border-right: 1px solid #e2e8f0; font-size: 12px; text-transform: none; }
+    .cash-table td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #e2e8f0; font-size: 12px; }
     .cash-table th:last-child, .cash-table td:last-child { border-right: none; }
     .cash-total-row { background: #f8fafc; border-top: 2px solid #cbd5e1; font-weight: bold; }
-    .cash-obs { padding: 10px 12px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; color: #334155; }
+    .cash-obs { padding: 10px 14px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; color: #334155; }
 
-    .goal-chart {
-      background: #ffffff;
-      padding: 16px;
-      border-radius: 10px;
-      border: 1px solid #cbd5e1;
-      margin: 20px auto;
-      max-width: 680px;
-      width: 100%;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
-      page-break-inside: avoid;
-    }
-    .goal-chart h3 {
-      color: #1e40af;
-      margin: 0 0 10px 0;
-      font-size: 13px;
-      font-weight: 800;
-      text-align: center;
-      text-transform: uppercase;
-    }
     .charts-container {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-      margin: 16px 0;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin: 20px 0;
       page-break-inside: avoid;
     }
     .chart-box {
-      background: #ffffff;
+      background: white;
       padding: 14px;
       border-radius: 10px;
       border: 1px solid #cbd5e1;
       text-align: center;
-      min-width: 0;
     }
     .chart-box h3 {
       color: #1e40af;
       margin: 0 0 10px 0;
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
-      line-height: 1.35;
     }
     .donut-wrap {
       display: flex;
       justify-content: center;
       align-items: center;
-      margin: 4px 0 10px 0;
+      margin: 4px 0 8px 0;
     }
     .donut-svg {
       max-width: 100%;
@@ -648,9 +495,9 @@ export function buildVendorReportHTML({
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 4px 2px;
+      padding: 3px 2px;
       border-bottom: 1px solid #f1f5f9;
-      font-size: 11px;
+      font-size: 10.5px;
       color: #334155;
     }
     .legend-row:last-child { border-bottom: none; }
@@ -685,54 +532,44 @@ export function buildVendorReportHTML({
       color: #94a3b8;
       font-style: italic;
     }
-    .currency { font-weight: bold; white-space: nowrap; }
+    .goal-chart {
+      background: white;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      margin: 20px auto;
+      max-width: 600px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+      page-break-inside: avoid;
+    }
+    .goal-chart h3 {
+      color: #1e40af;
+      margin: 0 0 12px 0;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .currency { font-weight: bold; }
     .coord-link {
       color: #2563eb;
       text-decoration: underline;
       cursor: pointer;
-      font-size: 8.5px;
+      font-size: 7.5px;
       word-break: break-word;
     }
     .footer {
-      margin-top: 26px;
-      padding-top: 12px;
+      margin-top: 30px;
+      padding-top: 15px;
       border-top: 1px solid #e2e8f0;
       text-align: center;
       font-size: 10px;
       color: #94a3b8;
     }
-
-    @media (max-width: 768px) {
-      body { background: #ffffff; }
-      #reportZoomRoot { padding: 6px; }
-      .report-container { padding: 10px 8px; border-radius: 0; box-shadow: none; }
-      .header { padding-bottom: 10px; margin-bottom: 12px; }
-      .logo { max-width: 110px; }
-      h1 { font-size: 18px; }
-      h2 { font-size: 13px; }
-      .info { grid-template-columns: 1fr; padding: 10px 12px; gap: 6px; margin: 12px 0; }
-      .info p { font-size: 12px; }
-      .summary { padding: 12px 10px; margin: 14px 0; }
-      .summary h3 { font-size: 13px; }
-      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-      .summary-item .value { font-size: 12.5px; }
-      .cash-reports-grid { grid-template-columns: 1fr; gap: 12px; }
-      .charts-container { grid-template-columns: 1fr; gap: 12px; }
-      .goal-chart, .chart-box { padding: 12px 10px; }
-      .mobile-table-hint { display: inline-flex; }
-      .top-actions { padding: 8px 10px; }
-      .top-actions-group { width: 100%; justify-content: space-between; }
-      .action-btn { padding: 7px 10px; font-size: 11.5px; }
-    }
-
     @media print {
-      body { background: #ffffff !important; padding: 0 !important; }
-      #reportZoomRoot { padding: 0 !important; zoom: 1 !important; transform: none !important; width: 100% !important; }
-      .report-container { max-width: 100% !important; padding: 4px !important; box-shadow: none !important; border-radius: 0 !important; }
+      body { padding: 5px; }
       .no-print { display: none !important; }
-      .table-responsive { overflow: visible !important; border: none !important; }
-      table.visits-table th, table.visits-table td { font-size: 8px !important; padding: 4px 3px !important; white-space: normal !important; }
-      .goal-chart, .charts-container, .chart-box, .cash-card { page-break-inside: avoid; }
+      .goal-chart, .charts-container { page-break-inside: avoid; }
       table { page-break-inside: auto; }
       tr { page-break-inside: avoid; page-break-after: auto; }
     }
@@ -741,226 +578,152 @@ export function buildVendorReportHTML({
 <body>
 
   <div class="top-actions no-print">
-    <div class="top-actions-group">
-      <div class="zoom-pill" title="Controles de Zoom">
-        <button type="button" class="zoom-btn" onclick="changeReportZoom(-0.15)" aria-label="Alejar zoom">🔍 −</button>
-        <span class="zoom-level" id="zoomLevelLabel">100%</span>
-        <button type="button" class="zoom-btn" onclick="changeReportZoom(0.15)" aria-label="Acercar zoom">🔍 +</button>
-        <button type="button" class="zoom-btn" onclick="resetReportZoom()">1:1</button>
-      </div>
-      <button type="button" class="action-btn" id="btnFitTable" onclick="toggleCompactTable()">↔ Ajustar Tabla</button>
-    </div>
-    <div class="top-actions-group">
-      <button type="button" class="action-btn print-btn" onclick="window.print()">🖨️ Imprimir / PDF</button>
-      <button type="button" class="action-btn close-btn" id="btnCloseWin" onclick="window.close()">❌ Cerrar</button>
-    </div>
+    <button class="action-btn" onclick="window.print()">🖨️ Imprimir / Guardar en PDF</button>
+    <button class="action-btn" style="background:#059669;" onclick="window.close()">❌ Cerrar Ventana</button>
   </div>
 
-  <div id="reportZoomRoot">
-    <div class="report-container">
-      <div class="header">
-        <img src="${logoDataUri}" alt="Droguería El Olam" class="logo" />
-        <h1>DROGUERÍA EL OLAM</h1>
-        <h2>${safePeriodTitle}</h2>
-      </div>
-      
-      <div class="info">
-        <p><strong>Vendedor:</strong> ${safeVendorName}</p>
-        <p><strong>Período:</strong> ${safeDateRange}</p>
-        <p><strong>Meta del Equipo:</strong> <span class="currency">Q${escapeHtml(formatQ(teamGoalInput))}</span></p>
-        <p><strong>Compromiso de Venta:</strong> <span class="currency">Q${escapeHtml(formatQ(commitmentGoalInput))}</span></p>
-        <p><strong>Efectividad en Ruta:</strong> <span class="currency" style="color:#059669;">${escapeHtml(metrics.effectivenessPercent)}%</span></p>
-      </div>
+  <div class="header">
+    <img src="${logoDataUri}" alt="Droguería El Olam" class="logo" />
+    <h1>DROGUERÍA EL OLAM</h1>
+    <h2>${safePeriodTitle}</h2>
+  </div>
+  
+  <div class="info">
+    <p><strong>Vendedor:</strong> ${safeVendorName}</p>
+    <p><strong>Período:</strong> ${safeDateRange}</p>
+    <p><strong>Meta del Equipo:</strong> <span class="currency">Q${escapeHtml(formatQ(teamGoalInput))}</span></p>
+    <p><strong>Compromiso de Venta:</strong> <span class="currency">Q${escapeHtml(formatQ(commitmentGoalInput))}</span></p>
+    <p><strong>Efectividad en Ruta:</strong> <span class="currency" style="color:#059669;">${escapeHtml(metrics.effectivenessPercent)}%</span></p>
+  </div>
 
-      <div class="section-title-row">
-        <h3 style="color:#1e40af; margin:0; font-size:14px; font-weight:800;">DETALLE DE VISITAS (${metrics.totalVisits} Registros)</h3>
-        <span class="mobile-table-hint no-print">↔ Desliza la tabla o toca "Ajustar Tabla"</span>
-      </div>
+  <h3 style="color:#1e40af; margin-bottom:8px; font-size:14px; font-weight:800;">DETALLE DE VISITAS (${metrics.totalVisits} Registros)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Cliente</th>
+        <th>Teléfono</th>
+        <th>Sector</th>
+        <th>Tipo Visita</th>
+        <th>Tipo Cliente</th>
+        <th>Horario</th>
+        <th>Venta</th>
+        <th>Tipo Venta</th>
+        <th>Monto Venta</th>
+        <th>Cobro</th>
+        <th>Tipo Cobro</th>
+        <th>Monto Cobro</th>
+        <th>Observ.</th>
+        ${isAdmin ? '<th>Coordenadas</th>' : ''}
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml || `<tr><td colspan="${isAdmin ? 15 : 14}" style="text-align:center; padding:15px; color:#64748b;">No se encontraron visitas registradas en este período.</td></tr>`}
+      <tr class="totals">
+        <td colspan="9" style="text-align: right; padding-right:8px;">TOTAL VENTAS:</td>
+        <td class="currency">Q${escapeHtml(formatQ(metrics.totalSales))}</td>
+        <td colspan="2" style="text-align: right; padding-right:8px;">TOTAL COBROS:</td>
+        <td class="currency">Q${escapeHtml(formatQ(metrics.totalCollections))}</td>
+        <td colspan="${isAdmin ? 2 : 1}"></td>
+      </tr>
+    </tbody>
+  </table>
 
-      <div class="table-responsive" id="visitsTableWrap">
-        <table class="visits-table" id="visitsTable">
-          <thead>
-            <tr>
-              <th>Código</th>
-              <th>Cliente</th>
-              <th>Teléfono</th>
-              <th>Sector</th>
-              <th>Tipo Visita</th>
-              <th>Tipo Cliente</th>
-              <th>Horario</th>
-              <th>Venta</th>
-              <th>Tipo Venta</th>
-              <th>Monto Venta</th>
-              <th>Cobro</th>
-              <th>Tipo Cobro</th>
-              <th>Monto Cobro</th>
-              <th>Observ.</th>
-              ${isAdmin ? '<th>Coordenadas</th>' : ''}
-            </tr>
-          </thead>
-          <tbody>
-            ${rowsHtml || `<tr><td colspan="${isAdmin ? 15 : 14}" style="text-align:center; padding:15px; color:#64748b;">No se encontraron visitas registradas en este período.</td></tr>`}
-            <tr class="totals">
-              <td colspan="9" style="text-align: right; padding-right:8px;">TOTAL VENTAS:</td>
-              <td class="currency">Q${escapeHtml(formatQ(metrics.totalSales))}</td>
-              <td colspan="2" style="text-align: right; padding-right:8px;">TOTAL COBROS:</td>
-              <td class="currency">Q${escapeHtml(formatQ(metrics.totalCollections))}</td>
-              <td colspan="${isAdmin ? 2 : 1}"></td>
-            </tr>
-          </tbody>
-        </table>
+  <div class="summary">
+    <h3>RESUMEN GENERAL Y MÉTRICAS DE EVALUACIÓN</h3>
+    <div class="summary-grid">
+      <div class="summary-item">
+        <span class="label">Clientes Visitados</span>
+        <span class="value">${metrics.clientsVisited}</span>
       </div>
-
-      <div class="summary">
-        <h3>RESUMEN GENERAL Y MÉTRICAS DE EVALUACIÓN</h3>
-        <div class="summary-grid">
-          <div class="summary-item">
-            <span class="label">Clientes Visitados</span>
-            <span class="value">${metrics.clientsVisited}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Clientes Nuevos</span>
-            <span class="value">${metrics.newClients}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Pedidos Personalmente</span>
-            <span class="value">${metrics.ordersPersonal}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Pedidos por Teléfono</span>
-            <span class="value">${metrics.ordersPhone}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Cobros en Efectivo</span>
-            <span class="value currency">Q${escapeHtml(formatQ(metrics.collectionsCash))}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Boletas / Depósitos</span>
-            <span class="value currency">Q${escapeHtml(formatQ(metrics.collectionsBoleta))}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Cobros Transferencia</span>
-            <span class="value currency">Q${escapeHtml(formatQ(metrics.collectionsTransfer))}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Cobros con Cheque</span>
-            <span class="value currency">Q${escapeHtml(formatQ(metrics.collectionsCheck))}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Llamadas (Telemarketing)</span>
-            <span class="value">${metrics.telemarketingCalls}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Total Visitas</span>
-            <span class="value">${metrics.totalVisits}</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Visitas Efectivas</span>
-            <span class="value">${metrics.effectiveVisits} (${escapeHtml(metrics.effectivenessPercent)}%)</span>
-          </div>
-          <div class="summary-item">
-            <span class="label">Total Recaudado</span>
-            <span class="value currency" style="color:#059669;">Q${escapeHtml(formatQ(metrics.totalCollections))}</span>
-          </div>
-        </div>
+      <div class="summary-item">
+        <span class="label">Clientes Nuevos</span>
+        <span class="value">${metrics.newClients}</span>
       </div>
-
-      ${cashReportsHtml}
-
-      <div class="goal-chart">
-        <h3>CUMPLIMIENTO DE COMPROMISO DE VENTA</h3>
-        <div>${goalSvg}</div>
-        <div style="text-align: center; margin-top: 10px; font-size: 12px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
-          <strong>Compromiso Indicado:</strong> <span class="currency">Q${escapeHtml(formatQ(commitmentGoalInput))}</span> | 
-          <strong>Total Alcanzado:</strong> <span class="currency">Q${escapeHtml(formatQ(metrics.totalSales))}</span> | 
-          <strong style="color: ${metrics.goalMet ? '#059669' : '#d97706'}; font-size:13px;">
-            ${metrics.goalMet ? '✓ Meta Cumplida' : 'En Progreso'} (${escapeHtml(metrics.goalPercent)}%)
-          </strong>
-          <div style="font-size:11px; color:#64748b; margin-top:5px;">
-            Presencial: <strong>Q${escapeHtml(formatQ(metrics.totalSalesPresencial))}</strong> &nbsp;&bull;&nbsp; 
-            Telemarketing: <strong>Q${escapeHtml(formatQ(metrics.totalSalesTelemarketing))}</strong> &nbsp;&bull;&nbsp; 
-            ${metrics.totalSales >= Number(commitmentGoalInput)
-              ? `<span style="color:#059669; font-weight:bold;">¡Meta superada por Q${escapeHtml(formatQ(metrics.totalSales - Number(commitmentGoalInput)))}!</span>` 
-              : `<span style="color:#d97706; font-weight:bold;">Faltan Q${escapeHtml(formatQ(Number(commitmentGoalInput) - metrics.totalSales))}</span>`}
-          </div>
-        </div>
+      <div class="summary-item">
+        <span class="label">Pedidos Personalmente</span>
+        <span class="value">${metrics.ordersPersonal}</span>
       </div>
-
-      <div class="section-header-bar" style="color:#1e40af; border-bottom:2px solid #bfdbfe; margin-top:20px;">
-        <span>VENTAS POR SECTOR (PRESENCIAL Y TELEMARKETING)</span>
+      <div class="summary-item">
+        <span class="label">Pedidos por Teléfono</span>
+        <span class="value">${metrics.ordersPhone}</span>
       </div>
-      <div class="charts-container">
-        ${salesPresencialBlock}
-        ${salesTelemarketingBlock}
+      <div class="summary-item">
+        <span class="label">Cobros en Efectivo</span>
+        <span class="value currency">Q${escapeHtml(formatQ(metrics.collectionsCash))}</span>
       </div>
-
-      <div class="section-header-bar" style="color:#059669; border-bottom:2px solid #bbf7d0; margin-top:20px;">
-        <span>COBROS POR SECTOR (PRESENCIAL Y TELEMARKETING)</span>
+      <div class="summary-item">
+        <span class="label">Boletas / Depósitos</span>
+        <span class="value currency">Q${escapeHtml(formatQ(metrics.collectionsBoleta))}</span>
       </div>
-      <div class="charts-container">
-        ${collectionsPresencialBlock}
-        ${collectionsTelemarketingBlock}
+      <div class="summary-item">
+        <span class="label">Cobros Transferencia</span>
+        <span class="value currency">Q${escapeHtml(formatQ(metrics.collectionsTransfer))}</span>
       </div>
-
-      <div class="footer">
-        <p>Documento Oficial Generado por el Sistema de Control de Rendimiento &bull; Droguería El Olam &bull; Fecha de Emisión: ${escapeHtml(new Date().toLocaleString('es-GT'))}</p>
+      <div class="summary-item">
+        <span class="label">Cobros con Cheque</span>
+        <span class="value currency">Q${escapeHtml(formatQ(metrics.collectionsCheck))}</span>
+      </div>
+      <div class="summary-item">
+        <span class="label">Llamadas (Telemarketing)</span>
+        <span class="value">${metrics.telemarketingCalls}</span>
+      </div>
+      <div class="summary-item">
+        <span class="label">Total Visitas</span>
+        <span class="value">${metrics.totalVisits}</span>
+      </div>
+      <div class="summary-item">
+        <span class="label">Visitas Efectivas</span>
+        <span class="value">${metrics.effectiveVisits} (${escapeHtml(metrics.effectivenessPercent)}%)</span>
+      </div>
+      <div class="summary-item">
+        <span class="label">Total Recaudado</span>
+        <span class="value currency" style="color:#059669;">Q${escapeHtml(formatQ(metrics.totalCollections))}</span>
       </div>
     </div>
   </div>
 
-  <script>
-    (function() {
-      var currentZoom = 1;
-      function applyZoom() {
-        var root = document.getElementById('reportZoomRoot');
-        var lbl = document.getElementById('zoomLevelLabel');
-        if (!root) return;
-        if ('zoom' in root.style) {
-          root.style.zoom = String(currentZoom);
-          root.style.transform = '';
-          root.style.width = '';
-        } else {
-          root.style.transform = 'scale(' + currentZoom + ')';
-          root.style.width = currentZoom < 1 ? (100 / currentZoom) + '%' : '';
-        }
-        if (lbl) lbl.textContent = Math.round(currentZoom * 100) + '%';
-      }
-      window.changeReportZoom = function(delta) {
-        currentZoom = Math.min(2.2, Math.max(0.45, Number((currentZoom + delta).toFixed(2))));
-        applyZoom();
-      };
-      window.resetReportZoom = function() {
-        currentZoom = 1;
-        applyZoom();
-      };
-      window.toggleCompactTable = function() {
-        var wrap = document.getElementById('visitsTableWrap');
-        var tbl = document.getElementById('visitsTable');
-        var btn = document.getElementById('btnFitTable');
-        if (!tbl || !wrap) return;
-        var isCompact = tbl.classList.toggle('fit-compact');
-        if (isCompact) {
-          tbl.style.zoom = '';
-          var ratio = wrap.clientWidth / Math.max(tbl.scrollWidth, wrap.clientWidth);
-          if (ratio < 0.99 && 'zoom' in tbl.style) {
-            tbl.style.zoom = String(Math.max(0.32, Number(ratio.toFixed(3))));
-          }
-        } else {
-          tbl.style.zoom = '';
-        }
-        if (btn) {
-          btn.classList.toggle('active', isCompact);
-          btn.textContent = isCompact ? '📱 Tabla Normal' : '↔ Ajustar Tabla';
-        }
-      };
-      try {
-        var closeBtn = document.getElementById('btnCloseWin');
-        if (closeBtn && !window.opener) {
-          closeBtn.style.display = 'none';
-        }
-      } catch (_) {}
-    })();
-  </script>
+  ${cashReportsHtml}
+
+  <div class="goal-chart">
+    <h3>CUMPLIMIENTO DE COMPROMISO DE VENTA</h3>
+    <div>${goalSvg}</div>
+    <div style="text-align: center; margin-top: 12px; font-size: 12px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+      <strong>Compromiso Indicado:</strong> <span class="currency">Q${escapeHtml(formatQ(commitmentGoalInput))}</span> | 
+      <strong>Total Alcanzado:</strong> <span class="currency">Q${escapeHtml(formatQ(metrics.totalSales))}</span> | 
+      <strong style="color: ${metrics.goalMet ? '#059669' : '#d97706'}; font-size:13px;">
+        ${metrics.goalMet ? '✓ Meta Cumplida' : 'En Progreso'} (${escapeHtml(metrics.goalPercent)}%)
+      </strong>
+      <div style="font-size:11px; color:#64748b; margin-top:5px;">
+        Presencial: <strong>Q${escapeHtml(formatQ(metrics.totalSalesPresencial))}</strong> &nbsp;&bull;&nbsp; 
+        Telemarketing: <strong>Q${escapeHtml(formatQ(metrics.totalSalesTelemarketing))}</strong> &nbsp;&bull;&nbsp; 
+        ${metrics.totalSales >= Number(commitmentGoalInput)
+          ? `<span style="color:#059669; font-weight:bold;">¡Meta superada por Q${escapeHtml(formatQ(metrics.totalSales - Number(commitmentGoalInput)))}!</span>`
+          : `<span style="color:#d97706; font-weight:bold;">Faltan Q${escapeHtml(formatQ(Number(commitmentGoalInput) - metrics.totalSales))}</span>`}
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:22px; margin-bottom:8px; font-weight:800; font-size:12px; color:#1e40af; text-transform:uppercase; border-bottom:2px solid #bfdbfe; padding-bottom:4px;">
+    VENTAS POR SECTOR (PRESENCIAL Y TELEMARKETING)
+  </div>
+  <div class="charts-container">
+    ${salesPresencialBlock}
+    ${salesTelemarketingBlock}
+  </div>
+
+  <div style="margin-top:22px; margin-bottom:8px; font-weight:800; font-size:12px; color:#059669; text-transform:uppercase; border-bottom:2px solid #bbf7d0; padding-bottom:4px;">
+    COBROS POR SECTOR (PRESENCIAL Y TELEMARKETING)
+  </div>
+  <div class="charts-container">
+    ${collectionsPresencialBlock}
+    ${collectionsTelemarketingBlock}
+  </div>
+
+  <div class="footer">
+    <p>Documento Oficial Generado por el Sistema de Control de Rendimiento &bull; Droguería El Olam &bull; Fecha de Emisión: ${escapeHtml(new Date().toLocaleString('es-GT'))}</p>
+  </div>
+
 </body>
 </html>`;
 }

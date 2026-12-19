@@ -56,9 +56,20 @@ const DEFAULT_KNOWN_SECTORS = [
 export default function VisitRegistration({ currentUser, onVisitAdded, allVisits = [], onLogout, onNavigate }) {
   const isAdmin = currentUser?.role === 'admin';
   const isSpecialVendor = isAdmin || isSuperUser(currentUser) || (currentUser?.role === 'supervisor') || (currentUser?.name && normalizeText(currentUser.name).includes('antonio celada'));
+  const todayCalendarStr = getLocalDateString();
   const restoredDraftRef = useRef(undefined);
   if (restoredDraftRef.current === undefined) {
-    restoredDraftRef.current = loadModuleRecoveryState('visit_registration_draft', currentUser) || {};
+    const rawDraft = loadModuleRecoveryState('visit_registration_draft', currentUser);
+    // Restaurar borrador solo si fue guardado en el mismo día calendario de HOY;
+    // nunca arrastrar una fecha fijada o borrador de días anteriores.
+    if (rawDraft && rawDraft.draftDate === todayCalendarStr) {
+      restoredDraftRef.current = rawDraft;
+    } else {
+      restoredDraftRef.current = {};
+      if (rawDraft) {
+        try { clearModuleRecoveryState('visit_registration_draft', currentUser); } catch (_) {}
+      }
+    }
   }
   const initialDraft = restoredDraftRef.current;
 
@@ -87,10 +98,11 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
   const [showNameSuggestions, setShowNameSuggestions] = useState(false);
   const [autofillNotice, setAutofillNotice] = useState('');
 
-  // Período, tipo y fecha de visita (control manual por el usuario)
+  // Período, tipo y fecha de visita (siempre inicia automáticamente en el día de HOY)
   const [dayPeriod, setDayPeriod] = useState(() => initialDraft.dayPeriod || getDefaultDayPeriod());
   const [visitType, setVisitType] = useState(() => initialDraft.visitType || 'presencial');
-  const [visitDate, setVisitDate] = useState(() => initialDraft.visitDate || getLocalDateString());
+  const [visitDate, setVisitDate] = useState(() => getLocalDateString());
+  const lastCalendarDayRef = useRef(todayCalendarStr);
 
 
   // Ventas
@@ -378,9 +390,32 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
     }
   };
 
-  // Auto-guardar continuamente cualquier borrador de visita en curso por si el sistema se traba o reinicia
+  // Auto-guardar borrador en curso solo cuando existen datos reales del cliente (sin fijar nunca visitDate)
   useEffect(() => {
+    const hasPendingDraft = Boolean(
+      (clientCode && clientCode.trim() && clientCode.trim() !== '0000') ||
+      (clientName && clientName.trim()) ||
+      (phone && phone.trim()) ||
+      (secondaryPhone && secondaryPhone.trim()) ||
+      (sector && sector.trim()) ||
+      hasSale ||
+      (saleAmount && String(saleAmount).trim()) ||
+      (Array.isArray(cartItems) && cartItems.length > 0) ||
+      hasCollection ||
+      (collectionAmounts?.efectivo && String(collectionAmounts.efectivo).trim()) ||
+      (collectionAmounts?.transferencia && String(collectionAmounts.transferencia).trim()) ||
+      (collectionAmounts?.cheque && String(collectionAmounts.cheque).trim()) ||
+      (collectionAmounts?.boleta && String(collectionAmounts.boleta).trim()) ||
+      (observations && observations.trim())
+    );
+
+    if (!hasPendingDraft) {
+      clearModuleRecoveryState('visit_registration_draft', currentUser);
+      return;
+    }
+
     saveModuleRecoveryState('visit_registration_draft', {
+      draftDate: getLocalDateString(),
       clientType,
       clientCode,
       clientName,
@@ -389,7 +424,6 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
       showSecondaryPhone,
       dayPeriod,
       visitType,
-      visitDate,
       route,
       sector,
       hasSale,
@@ -410,7 +444,6 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
     showSecondaryPhone,
     dayPeriod,
     visitType,
-    visitDate,
     route,
     sector,
     hasSale,
@@ -421,6 +454,41 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
     collectionAmounts,
     observations
   ]);
+
+  // Actualizar automáticamente a la fecha real de HOY si cambia el día calendario mientras la app sigue abierta
+  useEffect(() => {
+    const syncCalendarDayIfChanged = () => {
+      const realToday = getLocalDateString();
+      if (realToday && realToday !== lastCalendarDayRef.current) {
+        lastCalendarDayRef.current = realToday;
+        setVisitDate(realToday);
+        setDayPeriod(getDefaultDayPeriod(new Date()));
+        clearModuleRecoveryState('visit_registration_draft', currentUser);
+      }
+    };
+    const handleVisibility = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncCalendarDayIfChanged();
+      }
+    };
+    window.addEventListener('focus', syncCalendarDayIfChanged);
+    window.addEventListener('pageshow', syncCalendarDayIfChanged);
+    document.addEventListener('visibilitychange', handleVisibility);
+    const intervalId = setInterval(syncCalendarDayIfChanged, 30000);
+    return () => {
+      window.removeEventListener('focus', syncCalendarDayIfChanged);
+      window.removeEventListener('pageshow', syncCalendarDayIfChanged);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      clearInterval(intervalId);
+    };
+  }, [currentUser]);
+
+  // Al cambiar de usuario en la misma sesión, asegurar la fecha actual del día
+  useEffect(() => {
+    const realToday = getLocalDateString();
+    lastCalendarDayRef.current = realToday;
+    setVisitDate(realToday);
+  }, [currentUser?.username, currentUser?.name]);
 
   useEffect(() => {
     loadCatalogs();
@@ -1422,7 +1490,7 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 px-1 sm:px-2 py-0.5">
+                <div className="flex items-center gap-1.5 px-1 sm:px-2 py-0.5 flex-wrap">
                   <span className="text-blue-200 font-bold flex items-center gap-1">
                     <Calendar size={13} className="text-blue-200" />
                     <span>Fecha:</span>
@@ -1431,10 +1499,24 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
                     type="date"
                     value={visitDate}
                     max={getLocalDateString()}
-                    onChange={(e) => setVisitDate(e.target.value)}
-                    className="bg-slate-900/95 hover:bg-slate-900 text-white font-bold text-xs px-2.5 py-1 rounded-xl border border-white/30 focus:ring-2 focus:ring-amber-400 focus:outline-none cursor-pointer shadow-sm"
+                    onChange={(e) => setVisitDate(e.target.value || getLocalDateString())}
+                    className={`font-bold text-xs px-2.5 py-1 rounded-xl border focus:ring-2 focus:ring-amber-400 focus:outline-none cursor-pointer shadow-sm ${
+                      visitDate !== getLocalDateString()
+                        ? 'bg-amber-500 text-slate-950 border-amber-300'
+                        : 'bg-slate-900/95 hover:bg-slate-900 text-white border-white/30'
+                    }`}
                     title="Fecha de la visita"
                   />
+                  {visitDate !== getLocalDateString() && (
+                    <button
+                      type="button"
+                      onClick={() => setVisitDate(getLocalDateString())}
+                      className="px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] shadow-sm cursor-pointer"
+                      title="Volver a la fecha de hoy"
+                    >
+                      Hoy
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1533,7 +1615,7 @@ export default function VisitRegistration({ currentUser, onVisitAdded, allVisits
                   <input
                     type="date"
                     value={visitDate}
-                    onChange={(e) => setVisitDate(e.target.value)}
+                    onChange={(e) => setVisitDate(e.target.value || getLocalDateString())}
                     max={getLocalDateString()}
                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none dark:text-white"
                     required
