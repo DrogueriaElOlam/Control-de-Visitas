@@ -15,7 +15,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
 import { supabase } from '../lib/supabase';
 import { getLocalDateString } from '../lib/dateUtils';
 import { verifyPassword } from '../lib/security';
-import FormHeader from './FormHeader';
+import { OfficialFormHeader } from './FormHeader';
 
 const DEFAULT_VENDEDORES = [
   'Ana Lucia Marroquin',
@@ -626,13 +626,13 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
   if (!isAuthenticated) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-4">
-        <Card className="w-full max-w-md shadow-lg border-blue-200 bg-white text-slate-950">
-          <CardHeader className="bg-blue-50 border-b border-blue-100 text-center rounded-t-xl">
-            <div className="mx-auto bg-blue-700 w-12 h-12 flex items-center justify-center rounded-full mb-4 shadow-md">
-              <Lock className="w-6 h-6 text-white" />
+        <Card className="w-full max-w-md shadow-xl border border-blue-900/20 bg-white text-slate-950 rounded-2xl overflow-hidden">
+          <CardHeader className="bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-950 text-center text-white p-6">
+            <div className="mx-auto bg-yellow-400 text-black w-12 h-12 flex items-center justify-center rounded-full mb-3 shadow-md">
+              <Lock className="w-6 h-6" />
             </div>
-            <CardTitle className="text-2xl text-blue-950 font-bold">Acceso Restringido</CardTitle>
-            <CardDescription className="text-blue-900 font-medium">
+            <CardTitle className="text-2xl text-white font-black">Acceso Restringido</CardTitle>
+            <CardDescription className="text-blue-100 font-medium">
               Ingrese la contraseña para acceder a este formulario
             </CardDescription>
           </CardHeader>
@@ -644,12 +644,12 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                   placeholder="Contraseña"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full text-center text-lg bg-white text-slate-950 border-slate-400 font-semibold placeholder:text-slate-500"
+                  className="w-full text-center text-lg bg-white text-slate-950 border-blue-900/30 font-semibold placeholder:text-slate-500 rounded-lg"
                   autoFocus
                 />
-                {error && <p className="text-red-700 text-sm text-center font-semibold">{error}</p>}
+                {error && <p className="text-red-600 text-sm text-center font-bold">{error}</p>}
               </div>
-              <Button type="submit" className="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold shadow-md transition-all">
+              <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md transition-all cursor-pointer">
                 Ingresar
               </Button>
             </form>
@@ -660,34 +660,30 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
   }
 
   return (
-    <div className="container mx-auto p-4 sm:p-6 space-y-6 max-w-[95%] xl:max-w-7xl bg-white text-slate-950 rounded-2xl shadow-sm border border-slate-200">
-      <FormHeader 
-        title="SUPERVISIÓN DIARIA" 
-        subtitle="Control diario de ventas, cobros y metas por equipo" 
-        logoSize="small" 
-      />
-      <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-50 text-slate-950 p-6 rounded-xl shadow-sm border border-slate-200">
+    <div className="container mx-auto p-4 sm:p-6 md:p-8 space-y-6 max-w-full bg-white text-slate-950 rounded-2xl shadow-sm border border-blue-900/20">
+      <OfficialFormHeader title="SUPERVISIÓN DIARIA" />
+      <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-blue-50/90 border border-blue-900/20 border-l-4 border-l-blue-900 text-slate-950 p-4 sm:p-5 rounded-xl shadow-xs">
         <div>
-          <h2 className="text-2xl font-bold text-slate-950 flex items-center gap-2">
-            <Target className="w-6 h-6 text-blue-700" />
-            Supervisión Diaria - Droguería El Olam
-          </h2>
-          <p className="text-slate-800 font-medium mt-1">Droguería El Olam • Atención, Servicio y Calidad</p>
+          <h3 className="text-base sm:text-lg font-black text-blue-950 flex items-center gap-2">
+            <Target className="w-5 h-5 text-blue-700" />
+            Control Diario de Ventas, Cobros y Metas por Equipo
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-700 font-medium mt-0.5">Selecciona la fecha de trabajo y guarda el registro diario en la nube</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Input
             type="date"
             value={currentDate}
             onChange={handleDateChange}
-            className="w-44 bg-white text-slate-950 border-slate-400 font-semibold"
+            className="w-44 bg-white text-slate-950 border-blue-900/30 font-semibold rounded-lg"
           />
           {!hideLogout && (
-            <Button variant="outline" onClick={handleLogout} className="border-red-300 bg-white text-red-700 font-semibold hover:bg-red-50 hover:text-red-800">
+            <Button onClick={handleLogout} className="bg-red-600 hover:bg-red-700 text-white font-bold shadow-sm cursor-pointer">
               <LogOut className="w-4 h-4 mr-2" />
               Salir
             </Button>
           )}
-          <Button onClick={handleSaveToHistory} className="bg-blue-700 hover:bg-blue-800 text-white font-bold">
+          <Button onClick={handleSaveToHistory} className="bg-yellow-400 hover:bg-yellow-500 text-black font-black shadow-sm cursor-pointer">
             <Save className="w-4 h-4 mr-2" />
             {isUpdating ? 'Actualizar' : 'Guardar'}
           </Button>
@@ -695,20 +691,19 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 bg-slate-200 text-slate-900 p-1 rounded-xl border border-slate-300 h-auto">
-          <TabsTrigger value="ingreso" className="rounded-lg py-2 text-slate-900 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-950 data-[state=active]:shadow-sm">Ingreso de Datos</TabsTrigger>
-          <TabsTrigger value="dashboard" className="rounded-lg py-2 text-slate-900 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-950 data-[state=active]:shadow-sm">Dashboard de Equipos</TabsTrigger>
-          <TabsTrigger value="historial" className="rounded-lg py-2 text-slate-900 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-950 data-[state=active]:shadow-sm">Historial</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-3 bg-blue-50 text-blue-950 p-1.5 rounded-xl border border-blue-900/20 h-auto gap-1">
+          <TabsTrigger value="ingreso" className="rounded-lg py-2.5 text-blue-950 font-bold data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-900 data-[state=active]:to-indigo-900 data-[state=active]:text-white data-[state=active]:shadow-md cursor-pointer">Ingreso de Datos</TabsTrigger>
+          <TabsTrigger value="dashboard" className="rounded-lg py-2.5 text-blue-950 font-bold data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-900 data-[state=active]:to-indigo-900 data-[state=active]:text-white data-[state=active]:shadow-md cursor-pointer">Dashboard de Equipos</TabsTrigger>
+          <TabsTrigger value="historial" className="rounded-lg py-2.5 text-blue-950 font-bold data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-900 data-[state=active]:to-indigo-900 data-[state=active]:text-white data-[state=active]:shadow-md cursor-pointer">Historial</TabsTrigger>
         </TabsList>
 
         <TabsContent value="ingreso" className="mt-6 space-y-4">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-            <div className="flex justify-end mb-2">
+            <div className="flex justify-end mb-3">
               <Button
-                variant="outline"
                 size="sm"
                 onClick={() => setShowControlPanel(!showControlPanel)}
-                className="flex items-center gap-2 text-slate-950 border-slate-400 bg-white hover:bg-slate-100 font-semibold"
+                className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm cursor-pointer"
               >
                 <Settings className="w-4 h-4" />
                 Panel de Control de Vendedores
@@ -820,30 +815,30 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
               )}
             </AnimatePresence>
 
-            <Card className="bg-white text-slate-950 border border-slate-200 shadow-sm overflow-hidden">
+            <Card className="bg-white text-slate-950 border border-blue-900/20 rounded-xl shadow-xs overflow-hidden">
               <CardContent className="p-0 overflow-x-auto bg-white text-slate-950">
                 <div className="min-w-[1300px]">
                   <table className="w-full text-sm text-left text-slate-950">
-                    <thead className="bg-slate-200 text-slate-950 font-bold border-y border-slate-300">
+                    <thead className="bg-gradient-to-r from-blue-900 to-blue-950 text-white font-bold">
                       <tr>
-                        <th className="px-4 py-3 sticky left-0 bg-slate-200 text-slate-950 z-10 w-48 shadow-[1px_0_0_0_#cbd5e1]">Vendedor</th>
+                        <th className="px-4 py-3 sticky left-0 bg-blue-950 text-white z-10 w-48 border-r border-blue-800">Vendedor</th>
                         {puntos.map((p, i) => (
-                          <th key={`th1-${p.id}-${i}`} className="px-2 py-3 text-center text-slate-950">{p.label}</th>
+                          <th key={`th1-${p.id}-${i}`} className="px-2 py-3 text-center text-white border-r border-blue-800/60">{p.label}</th>
                         ))}
-                        <th className="px-2 py-3 text-center text-slate-950">Reporte Diario</th>
-                        <th className="px-2 py-3 text-center text-slate-950">Publicación de Estados/Ofertas</th>
-                        <th className="px-2 py-3 text-center text-slate-950">Devoluciones</th>
-                        <th className="px-4 py-3 text-right text-slate-950">Ventas (Q)</th>
-                        <th className="px-4 py-3 text-right text-slate-950">Cobros (Q)</th>
-                        <th className="px-4 py-3 text-slate-950">Observaciones</th>
+                        <th className="px-2 py-3 text-center text-white border-r border-blue-800/60">Reporte Diario</th>
+                        <th className="px-2 py-3 text-center text-white border-r border-blue-800/60">Publicación de Estados/Ofertas</th>
+                        <th className="px-2 py-3 text-center text-white border-r border-blue-800/60">Devoluciones</th>
+                        <th className="px-4 py-3 text-right text-white border-r border-blue-800/60">Ventas (Q)</th>
+                        <th className="px-4 py-3 text-right text-white border-r border-blue-800/60">Cobros (Q)</th>
+                        <th className="px-4 py-3 text-white">Observaciones</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 bg-white text-slate-950">
+                    <tbody className="divide-y divide-blue-900/10 bg-white text-slate-950">
                       {vendedores.map((vendedor, i) => {
                         const rec = records[vendedor] || INITIAL_RECORD;
                         return (
-                          <tr key={`tr1-${vendedor}-${i}`} className="hover:bg-slate-50 transition-colors">
-                            <td className="px-4 py-3 font-bold text-slate-950 sticky left-0 bg-white z-10 shadow-[1px_0_0_0_#cbd5e1]">
+                          <tr key={`tr1-${vendedor}-${i}`} className="hover:bg-blue-50/60 even:bg-slate-50/60 transition-colors">
+                            <td className="px-4 py-3 font-bold text-blue-950 sticky left-0 bg-white z-10 border-r border-blue-900/15">
                               {vendedor}
                             </td>
                             {puntos.map((p, pIndex) => (
@@ -945,41 +940,41 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
               const deficit = isGoalReached ? 0 : equipo.meta - teamVentas;
 
               return (
-                <Card key={`card-${equipo.id}-${eqIndex}`} className="bg-white text-slate-950 border-slate-200 shadow-sm overflow-hidden flex flex-col">
-                  <div className="bg-slate-100 px-6 py-4 border-b border-slate-200 flex justify-between items-center text-slate-950">
-                    <h3 className="font-bold text-slate-950 flex items-center gap-2">
-                      <Users className="w-5 h-5 text-blue-700" />
+                <Card key={`card-${equipo.id}-${eqIndex}`} className="bg-white text-slate-950 border border-blue-900/20 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+                  <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-950 px-5 py-4 flex justify-between items-center text-white">
+                    <h3 className="font-black text-white flex items-center gap-2">
+                      <Users className="w-5 h-5 text-yellow-400" />
                       {equipo.name}
                     </h3>
                     <div className="text-right">
-                      <p className="text-xs text-slate-800 uppercase tracking-wider font-bold">Meta</p>
-                      <p className="font-bold text-slate-950">Q{equipo.meta.toLocaleString('es-GT')}</p>
+                      <p className="text-[11px] text-blue-200 uppercase tracking-wider font-bold">Meta</p>
+                      <p className="font-black text-yellow-400 text-base">Q{equipo.meta.toLocaleString('es-GT')}</p>
                     </div>
                   </div>
-                  <CardContent className="p-6 flex-1 flex flex-col bg-white text-slate-950">
+                  <CardContent className="p-5 sm:p-6 flex-1 flex flex-col bg-white text-slate-950">
                     <div className="mb-6">
                       <div className="flex justify-between items-end mb-2">
                         <div>
-                          <p className="text-sm font-semibold text-slate-800">Ventas Actuales</p>
-                          <p className={`text-2xl font-bold ${isGoalReached ? 'text-green-800' : 'text-slate-950'}`}>
+                          <p className="text-sm font-bold text-blue-950">Ventas Actuales</p>
+                          <p className={`text-2xl font-black ${isGoalReached ? 'text-emerald-700' : 'text-blue-950'}`}>
                             Q{teamVentas.toLocaleString('es-GT', {minimumFractionDigits: 2})}
                           </p>
                         </div>
                         <div className="text-right">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${isGoalReached ? 'bg-green-100 text-green-900' : 'bg-blue-100 text-blue-900'}`}>
+                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black ${isGoalReached ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-blue-100 text-blue-900 border border-blue-300'}`}>
                             {percentage}%
                           </span>
                         </div>
                       </div>
-                      <Progress value={parseFloat(percentage)} className="h-2 bg-slate-200 [&>div]:bg-blue-700" />
+                      <Progress value={parseFloat(percentage)} className="h-2.5 bg-blue-100 [&>div]:bg-gradient-to-r [&>div]:from-blue-600 [&>div]:to-emerald-500" />
                       
                       {!isGoalReached ? (
-                        <p className="text-xs font-semibold text-red-700 mt-2 flex items-center gap-1">
+                        <p className="text-xs font-bold text-red-600 mt-2 flex items-center gap-1">
                           <TrendingDown className="w-3 h-3" />
                           Déficit: Q{deficit.toLocaleString('es-GT', {minimumFractionDigits: 2})}
                         </p>
                       ) : (
-                        <p className="text-xs font-semibold text-green-800 mt-2 flex items-center gap-1">
+                        <p className="text-xs font-bold text-emerald-700 mt-2 flex items-center gap-1">
                           <CheckCircle className="w-3 h-3" />
                           Meta superada por Q{(teamVentas - equipo.meta).toLocaleString('es-GT', {minimumFractionDigits: 2})}
                         </p>
@@ -987,7 +982,7 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                     </div>
 
                     <div className="mt-auto space-y-3">
-                      <p className="text-sm font-bold text-slate-950 border-b border-slate-200 pb-2">Integrantes y Aporte</p>
+                      <p className="text-sm font-black text-blue-950 border-b border-blue-900/15 pb-2">Integrantes y Aporte</p>
                       {equipo.members.map((member, mIndex) => {
                         const memberVentas = parseFloat(records[member]?.ventas) || 0;
                         const memberAporte = teamVentas > 0 ? ((memberVentas / teamVentas) * 100).toFixed(1) : 0;
@@ -995,8 +990,8 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                         return (
                           <div key={`member-${equipo.id}-${member}-${mIndex}`} className="flex items-center justify-between group">
                             <div className="flex items-center gap-3">
-                              <Avatar className="h-8 w-8 border border-slate-300">
-                                <AvatarFallback className="bg-blue-100 text-blue-950 text-xs font-bold">
+                              <Avatar className="h-8 w-8 border border-blue-900/30">
+                                <AvatarFallback className="bg-blue-900 text-white text-xs font-black">
                                   {member.split(' ').map(n => n[0]).join('').substring(0,2)}
                                 </AvatarFallback>
                               </Avatar>
@@ -1020,33 +1015,33 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
 
         <TabsContent value="historial" className="mt-6">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
-          <Card className="bg-white text-slate-950 border-slate-200 shadow-sm">
-            <CardHeader className="border-b bg-slate-100 text-slate-950">
+          <Card className="bg-white text-slate-950 border border-blue-900/20 rounded-2xl shadow-sm overflow-hidden">
+            <CardHeader className="border-b border-blue-900/20 bg-blue-50/80 text-blue-950">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                  <CardTitle className="text-slate-950 font-bold">Historial de Supervisiones</CardTitle>
-                  <CardDescription className="text-slate-800 font-medium">Consulta y exporta los registros diarios guardados</CardDescription>
+                  <CardTitle className="text-blue-950 font-black">Historial de Supervisiones</CardTitle>
+                  <CardDescription className="text-slate-700 font-medium">Consulta y exporta los registros diarios guardados</CardDescription>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="relative">
-                    <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-700" />
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-blue-900" />
                     <Input
                       type="text"
                       placeholder="Buscar vendedor..."
-                      className="pl-9 w-48 bg-white text-slate-950 border-slate-400 font-medium placeholder:text-slate-500"
+                      className="pl-9 w-48 bg-white text-slate-950 border-blue-900/30 font-medium placeholder:text-slate-500 rounded-lg"
                       value={filterVendor}
                       onChange={(e) => setFilterVendor(e.target.value)}
                     />
                   </div>
-                  <div className="flex items-center gap-2 bg-white text-slate-950 rounded-md border border-slate-400 p-1">
-                    <span className="text-xs font-bold text-slate-900 ml-2">Desde:</span>
+                  <div className="flex items-center gap-2 bg-white text-slate-950 rounded-lg border border-blue-900/30 p-1">
+                    <span className="text-xs font-bold text-blue-950 ml-2">Desde:</span>
                     <Input
                       type="date"
                       value={filterStartDate}
                       onChange={(e) => setFilterStartDate(e.target.value)}
                       className="w-32 h-8 border-none shadow-none bg-white text-slate-950 font-semibold"
                     />
-                    <span className="text-xs font-bold text-slate-900">Hasta:</span>
+                    <span className="text-xs font-bold text-blue-950">Hasta:</span>
                     <Input
                       type="date"
                       value={filterEndDate}
@@ -1054,12 +1049,12 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                       className="w-32 h-8 border-none shadow-none bg-white text-slate-950 font-semibold"
                     />
                   </div>
-                  <Button onClick={handleExportFilteredExcel} className="bg-green-700 hover:bg-green-800 text-white font-bold h-10 ml-2">
+                  <Button onClick={handleExportFilteredExcel} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 ml-2 shadow-sm cursor-pointer">
                     <Download className="w-4 h-4 mr-2" />
                     Exportar Todo
                   </Button>
                   {(filterStartDate || filterEndDate || filterVendor) && (
-                    <Button variant="ghost" onClick={() => { setFilterStartDate(''); setFilterEndDate(''); setFilterVendor(''); }} className="px-2 text-red-700 hover:text-red-900 font-semibold">
+                    <Button variant="ghost" onClick={() => { setFilterStartDate(''); setFilterEndDate(''); setFilterVendor(''); }} className="px-2 text-red-600 hover:text-red-800 font-bold">
                       Limpiar
                     </Button>
                   )}
@@ -1068,8 +1063,8 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
             </CardHeader>
             <CardContent className="p-6 bg-white text-slate-950">
               {filteredHistory.length > 0 && (
-                <div className="mb-8 p-4 border border-slate-200 rounded-xl bg-white text-slate-950 shadow-sm">
-                  <h3 className="font-bold text-slate-950 mb-4 flex items-center gap-2">
+                <div className="mb-8 p-4 border border-blue-900/20 rounded-xl bg-blue-50/20 text-slate-950 shadow-xs">
+                  <h3 className="font-black text-blue-950 mb-4 flex items-center gap-2 bg-blue-50/90 border-l-4 border-blue-900 px-3 py-1.5 rounded-r uppercase text-sm">
                     <TrendingUp className="w-5 h-5 text-blue-700" />
                     Gráfica de Ventas y Cobros (Filtrados)
                   </h3>
@@ -1084,38 +1079,37 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                           contentStyle={{borderRadius: '8px', border: '1px solid #cbd5e1', color: '#0f172a', backgroundColor: '#ffffff', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
                         />
                         <Legend wrapperStyle={{paddingTop: '20px', color: '#0F172A'}} />
-                        <Bar dataKey="Ventas" fill="#1D4ED8" radius={[4, 4, 0, 0]} barSize={30} />
-                        <Bar dataKey="Cobros" fill="#047857" radius={[4, 4, 0, 0]} barSize={30} />
+                        <Bar dataKey="Ventas" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={30} />
+                        <Bar dataKey="Cobros" fill="#10b981" radius={[4, 4, 0, 0]} barSize={30} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
               )}
               {filteredHistory.length === 0 ? (
-                <div className="p-8 text-center text-slate-800 font-medium">
-                  <History className="w-12 h-12 mx-auto mb-3 text-slate-600" />
-                  <p>No hay registros en el historial para los filtros seleccionados.</p>
+                <div className="p-10 text-center bg-blue-50/40 rounded-xl border-2 border-dashed border-blue-900/20 text-slate-800 font-medium">
+                  <History className="w-12 h-12 mx-auto mb-3 text-blue-700" />
+                  <p className="font-bold text-blue-950">No hay registros en el historial para los filtros seleccionados.</p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-200">
+                <div className="divide-y divide-blue-900/15">
                   {filteredHistory.map((entry, hIndex) => (
-                    <div key={`hist-${entry.id}-${hIndex}`} className="p-6 hover:bg-slate-50 transition-colors text-slate-950">
-                      <div className="flex justify-between items-center mb-4">
+                    <div key={`hist-${entry.id}-${hIndex}`} className="p-5 hover:bg-blue-50/30 transition-colors text-slate-950">
+                      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                         <div className="flex items-center gap-3">
-                          <div className="bg-blue-100 p-2 rounded-lg text-blue-900">
+                          <div className="bg-blue-900 p-2 rounded-lg text-white">
                             <Calendar className="w-5 h-5" />
                           </div>
                           <div>
-                            <h4 className="font-bold text-slate-950">Registro del {entry.date}</h4>
-                            <p className="text-xs font-medium text-slate-800">Guardado el {new Date(entry.timestamp).toLocaleString('es-GT')}</p>
+                            <h4 className="font-black text-blue-950">Registro del {entry.date}</h4>
+                            <p className="text-xs font-medium text-slate-700">Guardado el {new Date(entry.timestamp).toLocaleString('es-GT')}</p>
                           </div>
                         </div>
                         <div className="flex gap-2">
                           <Button
-                            variant="outline"
                             size="sm"
                             onClick={() => handleExportExcel(entry, `Supervision_${entry.date}`)}
-                            className="bg-white text-slate-950 border-slate-400 font-semibold hover:bg-slate-100"
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs cursor-pointer"
                           >
                             <Download className="w-4 h-4 mr-2" />
                             Exportar Excel
@@ -1124,7 +1118,7 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                             variant="destructive"
                             size="sm"
                             onClick={() => handleDeleteRecord(entry.id)}
-                            className="bg-red-600 hover:bg-red-700 text-white font-semibold"
+                            className="bg-red-600 hover:bg-red-700 text-white font-bold shadow-xs cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4 mr-2" />
                             Eliminar
@@ -1132,20 +1126,20 @@ export default function DailySupervisionForm({ currentUser = null, autoAuth = tr
                         </div>
                       </div>
                       
-                      <div className="overflow-x-auto">
+                      <div className="overflow-x-auto rounded-xl border border-blue-900/20 shadow-xs">
                         <table className="w-full text-sm text-left text-slate-950">
-                          <thead className="bg-slate-200 text-slate-950 font-bold">
+                          <thead className="bg-gradient-to-r from-blue-900 to-blue-950 text-white font-bold">
                             <tr>
-                              <th className="px-3 py-2 rounded-tl-lg">Vendedor</th>
-                              <th className="px-3 py-2 text-right">Ventas (Q)</th>
-                              <th className="px-3 py-2 text-right">Cobros (Q)</th>
+                              <th className="px-3 py-2.5 text-white">Vendedor</th>
+                              <th className="px-3 py-2.5 text-right text-white">Ventas (Q)</th>
+                              <th className="px-3 py-2.5 text-right text-white">Cobros (Q)</th>
                               {(entry.puntos || DEFAULT_PUNTOS).map((p, pIndex) => (
-                                <th key={`th2-${entry.id}-${p.id}-${pIndex}`} className="px-3 py-2 text-center">{p.label}</th>
+                                <th key={`th2-${entry.id}-${p.id}-${pIndex}`} className="px-3 py-2.5 text-center text-white">{p.label}</th>
                               ))}
-                              <th className="px-3 py-2 text-center">Rep. Diario</th>
-                              <th className="px-3 py-2 text-center">Publicación</th>
-                              <th className="px-3 py-2 text-center">Devoluciones</th>
-                              <th className="px-3 py-2 rounded-tr-lg">Observaciones</th>
+                              <th className="px-3 py-2.5 text-center text-white">Rep. Diario</th>
+                              <th className="px-3 py-2.5 text-center text-white">Publicación</th>
+                              <th className="px-3 py-2.5 text-center text-white">Devoluciones</th>
+                              <th className="px-3 py-2.5 text-white">Observaciones</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 text-slate-950">

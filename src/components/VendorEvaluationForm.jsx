@@ -10,7 +10,7 @@ import { supabase } from '../lib/supabase';
 import { getLocalDateString } from '../lib/dateUtils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "./ui/dialog";
 import { Label } from "./ui/label";
-import FormHeader from './FormHeader';
+import { OfficialFormHeader } from './FormHeader';
 
 const isE2bSandbox = window.location.hostname.includes('e2b.app') || window.location.hostname.includes('e2b.dev') || window.self !== window.top;
 
@@ -305,60 +305,56 @@ export default function VendorEvaluationForm({
     });
   };
 
-  const headerBg = "bg-blue-100";
-  const borderColor = "border-black";
+  const headerBg = "bg-gradient-to-r from-blue-900 to-blue-950 text-white";
+  const borderColor = "border-blue-900/20";
 
   if (loadingSettings) {
-    return <div className="p-8 flex justify-center"><Loader2 className="animate-spin h-8 w-8" /></div>;
+    return <div className="p-8 flex justify-center"><Loader2 className="animate-spin h-8 w-8 text-blue-700" /></div>;
   }
 
   return (
-    <div className="bg-white text-slate-950 p-4 max-w-[1400px] mx-auto border border-black shadow-xl font-sans text-xs relative">
+    <div className="bg-white text-slate-950 p-4 sm:p-6 md:p-8 max-w-[1400px] mx-auto rounded-2xl border border-blue-900/20 shadow-sm font-sans text-xs relative">
       
       {/* Admin Mode Toggle */}
-      <div className="absolute top-4 right-4 print:hidden">
+      <div className="flex justify-end mb-3 print:hidden">
          {!isAdminMode ? (
-             <Button variant="ghost" size="sm" onClick={() => setIsAdminMode(true)} className="text-slate-800 hover:text-black font-semibold">
+             <Button size="sm" onClick={() => setIsAdminMode(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm cursor-pointer">
                  <Settings className="w-4 h-4 mr-2" /> Modo Administrador
              </Button>
          ) : (
              <div className="flex gap-2">
-                 <Button variant="destructive" size="sm" onClick={discardAdminChanges}>
+                 <Button variant="destructive" size="sm" onClick={discardAdminChanges} className="bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer">
                      <X className="w-4 h-4 mr-2" /> Descartar Cambios
                  </Button>
-                 <Button variant="default" size="sm" onClick={saveAdminChanges} className="bg-green-700 hover:bg-green-800 text-white font-semibold">
+                 <Button size="sm" onClick={saveAdminChanges} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
                      <Save className="w-4 h-4 mr-2" /> Guardar Cambios Administrativos
                  </Button>
              </div>
          )}
       </div>
 
-      <FormHeader 
-        title="EVALUACIÓN DE DESEMPEÑO DE VENDEDORES RUTERO" 
-        subtitle="Droguería El Olam • Atención, Servicio y Calidad" 
-        logoSize="small" 
-      />
+      <OfficialFormHeader title="EVALUACIÓN DE DESEMPEÑO DE VENDEDORES RUTERO" />
 
       {/* Header Fields */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 items-end text-slate-950">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 p-4 rounded-xl border border-blue-900/20 bg-blue-50/50 items-end text-slate-950">
         <div>
-           <label className="block font-bold text-slate-950 mb-1">Fecha Evaluación:</label>
+           <label className="block font-bold text-blue-950 mb-1.5">Fecha Evaluación:</label>
            <Input 
               type="date" 
               value={formData.fecha}
               onChange={(e) => setFormData({...formData, fecha: e.target.value})}
-              className="w-full border-black bg-white text-slate-950 font-semibold rounded-none h-8 text-xs"
+              className="w-full border-blue-900/30 bg-white text-slate-950 font-semibold rounded-lg h-9 text-xs focus:border-blue-600"
               disabled={isAdminMode}
             />
         </div>
         <div>
-            <label className="block font-bold text-slate-950 mb-1">Vendedor:</label>
+            <label className="block font-bold text-blue-950 mb-1.5">Vendedor:</label>
             <Select 
               value={formData.vendedor} 
               onValueChange={(val) => setFormData({...formData, vendedor: val, ruta: ''})}
               disabled={isAdminMode}
             >
-              <SelectTrigger className="w-full border-black bg-white text-slate-950 font-semibold rounded-none h-8 text-xs">
+              <SelectTrigger className="w-full border-blue-900/30 bg-white text-slate-950 font-semibold rounded-lg h-9 text-xs focus:border-blue-600">
                 <SelectValue placeholder="Seleccionar Vendedor" />
               </SelectTrigger>
               <SelectContent className="bg-white text-slate-950 border border-slate-300 shadow-lg z-[9999]">
@@ -369,13 +365,13 @@ export default function VendorEvaluationForm({
             </Select>
         </div>
         <div>
-            <label className="block font-bold text-slate-950 mb-1">Ruta:</label>
+            <label className="block font-bold text-blue-950 mb-1.5">Ruta:</label>
             <Select 
               value={formData.ruta} 
               onValueChange={(val) => setFormData({...formData, ruta: val})}
               disabled={!formData.vendedor || isAdminMode}
             >
-              <SelectTrigger className="w-full border-black bg-white text-slate-950 font-semibold rounded-none h-8 text-xs">
+              <SelectTrigger className="w-full border-blue-900/30 bg-white text-slate-950 font-semibold rounded-lg h-9 text-xs focus:border-blue-600">
                 <SelectValue placeholder="Seleccionar Ruta" />
               </SelectTrigger>
               <SelectContent className="bg-white text-slate-950 border border-slate-300 shadow-lg z-[9999]">
@@ -389,8 +385,8 @@ export default function VendorEvaluationForm({
 
       {/* Admin: Vendor Management */}
       {isAdminMode && (
-          <div className="mb-8 p-4 border-2 border-dashed border-gray-400 bg-gray-50">
-              <h3 className="font-bold text-lg mb-4">Gestión de Vendedores y Rutas</h3>
+          <div className="mb-8 p-5 rounded-xl border-2 border-dashed border-blue-400 bg-blue-50/40">
+              <h3 className="font-black text-base text-blue-950 mb-4 bg-blue-100/80 border-l-4 border-blue-900 px-3 py-1.5 rounded-r uppercase">Gestión de Vendedores y Rutas</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div>
                       <h4 className="font-bold mb-2">Vendedores</h4>
@@ -445,12 +441,12 @@ export default function VendorEvaluationForm({
       )}
 
       {/* Main Table */}
-      <div className="mb-6 overflow-x-auto text-slate-950">
+      <div className="mb-6 overflow-x-auto rounded-xl border border-blue-900/20 shadow-xs text-slate-950">
         <table className={`w-full border-collapse border ${borderColor} text-xs text-slate-950`}>
           <thead>
-            <tr className={`${headerBg} text-center font-bold text-slate-950`}>
+            <tr className={`${headerBg} text-center font-bold text-white`}>
               {tableHeaders.map((header, idx) => (
-                  <th key={idx} className={`border ${borderColor} p-1 text-slate-950 ${idx === 2 ? 'w-12' : idx >= 3 ? 'w-16' : ''}`}>
+                  <th key={idx} className={`border border-blue-800 p-2 text-white ${idx === 2 ? 'w-12' : idx >= 3 ? 'w-16' : ''}`}>
                       {isAdminMode ? (
                           <Input 
                             value={header} 
@@ -460,7 +456,7 @@ export default function VendorEvaluationForm({
                       ) : header}
                   </th>
               ))}
-              {isAdminMode && <th className={`border ${borderColor} p-1 w-8 text-slate-950`}>Acciones</th>}
+              {isAdminMode && <th className="border border-blue-800 p-2 w-8 text-white">Acciones</th>}
             </tr>
           </thead>
           <tbody>
@@ -471,11 +467,11 @@ export default function VendorEvaluationForm({
                 const globalIndex = activeAspects.findIndex(a => a === item);
                 
                 return (
-                <tr key={item.id || globalIndex} className="hover:bg-gray-50 text-slate-950">
+                <tr key={item.id || globalIndex} className="hover:bg-blue-50/50 text-slate-950">
                   
                   {/* Category Column (1) */}
                   {itemIdx === 0 && (
-                    <td className={`border ${borderColor} p-2 font-bold align-middle bg-slate-100 text-slate-950`} rowSpan={items.length}>
+                    <td className={`border ${borderColor} p-2.5 font-black align-middle bg-blue-50 text-blue-950`} rowSpan={items.length}>
                       {isAdminMode ? (
                           <Input 
                              value={item.category} 
@@ -508,7 +504,7 @@ export default function VendorEvaluationForm({
                             </div>
                         </div>
                     ) : (
-                        <><span className="font-bold text-blue-950">{item.indicador}:</span> <span className="text-slate-900">{item.description}</span></>
+                        <><span className="font-bold text-blue-900">{item.indicador}:</span> <span className="text-slate-900">{item.description}</span></>
                     )}
                   </td>
 
@@ -518,7 +514,7 @@ export default function VendorEvaluationForm({
                         <Checkbox 
                         checked={item.checklist} 
                         onCheckedChange={(checked) => handleCheckboxChange(item.id, checked)}
-                        className="h-5 w-5 border-black bg-white data-[state=checked]:bg-blue-700 data-[state=checked]:text-white mx-auto"
+                        className="h-5 w-5 border-blue-800 bg-white data-[state=checked]:bg-blue-700 data-[state=checked]:text-white mx-auto"
                         />
                     )}
                     {isAdminMode && <span className="text-slate-700">-</span>}
@@ -538,14 +534,14 @@ export default function VendorEvaluationForm({
 
                   {/* Porcentaje Recibido (Category Total) (5) */}
                   {itemIdx === 0 && (
-                     <td className={`border ${borderColor} p-1 text-center font-bold align-middle bg-slate-100 text-slate-950`} rowSpan={items.length}>
+                     <td className={`border ${borderColor} p-1 text-center font-black align-middle bg-blue-50 text-blue-950`} rowSpan={items.length}>
                        {Math.round(receivedScore)}%
                      </td>
                   )}
 
                   {/* Grand Total (6) */}
                   {catIdx === 0 && itemIdx === 0 && (
-                    <td className={`border ${borderColor} p-2 text-center align-middle font-bold text-lg bg-blue-50 text-blue-950`} rowSpan={activeAspects.length}>
+                    <td className="border border-amber-400 p-2 text-center align-middle font-black text-xl bg-amber-100 text-blue-950" rowSpan={activeAspects.length}>
                       {Math.round(totalScore)}%
                     </td>
                   )}
@@ -564,8 +560,8 @@ export default function VendorEvaluationForm({
           </tbody>
         </table>
         {isAdminMode && (
-            <div className="mt-2">
-                <Button variant="outline" size="sm" onClick={handleAddRow} className="w-full border-dashed border-slate-500 bg-white text-slate-900 font-semibold hover:text-black hover:border-black">
+            <div className="p-2 bg-blue-50/40">
+                <Button variant="outline" size="sm" onClick={handleAddRow} className="w-full border-dashed border-blue-700 bg-white text-blue-950 font-bold hover:bg-blue-50">
                     <Plus className="w-4 h-4 mr-2" /> Agregar Nueva Fila
                 </Button>
             </div>
@@ -576,25 +572,25 @@ export default function VendorEvaluationForm({
       {/* Resultados de Evaluación */}
       {!isAdminMode && (
       <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-6 break-inside-avoid text-slate-950">
-        <div className="border border-black p-4 bg-white text-slate-950">
-          <h3 className="font-bold text-lg border-b border-black pb-2 mb-4 uppercase text-slate-950">Resultado de Evaluación</h3>
+        <div className="border border-blue-900/20 rounded-xl p-4 sm:p-5 bg-blue-50/30 text-slate-950 shadow-xs">
+          <h3 className="font-black text-sm sm:text-base bg-blue-50/90 border-l-4 border-blue-900 px-3 py-1.5 rounded-r mb-4 uppercase text-blue-950">Resultado de Evaluación</h3>
           <div className="mb-4">
             <span className="font-bold text-slate-900">Promedio General: </span>
-            <span className={`text-xl font-bold ${averageScore >= 80 ? 'text-green-800' : 'text-red-700'}`}>
+            <span className={`text-2xl font-black ${averageScore >= 80 ? 'text-emerald-700' : 'text-red-600'}`}>
               {averageScore}%
             </span>
           </div>
           
           <div className="mb-4">
             <span className="font-bold text-slate-900">Estado: </span>
-            <span className={`font-bold ${needsImprovement ? 'text-red-700' : 'text-green-800'}`}>
+            <span className={`font-black ${needsImprovement ? 'text-red-600' : 'text-emerald-700'}`}>
               {needsImprovement ? 'Requiere Mejoras' : 'Desempeño Aceptable/Sobresaliente'}
             </span>
           </div>
 
           {aspectsToImprove.length > 0 && (
             <div>
-              <span className="font-bold text-red-700 flex items-center gap-2 mb-2">
+              <span className="font-bold text-red-600 flex items-center gap-2 mb-2">
                 <AlertCircle className="w-4 h-4" /> Aspectos a Mejorar:
               </span>
               <ul className="list-disc pl-5 text-xs text-slate-900 space-y-1">
@@ -607,34 +603,36 @@ export default function VendorEvaluationForm({
             </div>
           )}
           {aspectsToImprove.length === 0 && (
-             <p className="text-green-800 text-sm font-bold mt-4">¡Excelente! Se cumplieron todos los aspectos evaluados.</p>
+             <p className="text-emerald-700 text-sm font-black mt-4">¡Excelente! Se cumplieron todos los aspectos evaluados.</p>
           )}
         </div>
 
-        <div className="border border-black p-4 h-64 bg-white text-slate-950">
-          <h3 className="font-bold text-lg border-b border-black pb-2 mb-4 uppercase text-slate-950">Análisis Gráfico</h3>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" tick={{fontSize: 10, fill: '#0f172a'}} interval={0} angle={-15} textAnchor="end" />
-              <YAxis tick={{fontSize: 10, fill: '#0f172a'}} />
-              <RechartsTooltip />
-              <Legend wrapperStyle={{ fontSize: '10px', color: '#0f172a' }} />
-              <Bar dataKey="Puntaje Obtenido" fill="#1d4ed8" name="Obtenido" />
-              <Bar dataKey="Puntaje Máximo" fill="#64748b" name="Máximo" />
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="border border-blue-900/20 rounded-xl p-4 sm:p-5 h-72 bg-white text-slate-950 shadow-xs flex flex-col">
+          <h3 className="font-black text-sm sm:text-base bg-blue-50/90 border-l-4 border-blue-900 px-3 py-1.5 rounded-r mb-3 uppercase text-blue-950">Análisis Gráfico</h3>
+          <div className="flex-1 min-h-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" tick={{fontSize: 10, fill: '#0f172a'}} interval={0} angle={-15} textAnchor="end" />
+                <YAxis tick={{fontSize: 10, fill: '#0f172a'}} />
+                <RechartsTooltip />
+                <Legend wrapperStyle={{ fontSize: '10px', color: '#0f172a' }} />
+                <Bar dataKey="Puntaje Obtenido" fill="#2563eb" radius={[4, 4, 0, 0]} name="Obtenido" />
+                <Bar dataKey="Puntaje Máximo" fill="#10b981" radius={[4, 4, 0, 0]} name="Máximo" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
       )}
 
       {/* Observations */}
       <div className="mb-6 text-slate-950">
-        <label className="block font-bold mb-1 border-b border-black pb-1 text-slate-950">Observaciones / Hallazgos</label>
+        <label className="block font-black mb-2 bg-blue-50/90 border-l-4 border-blue-900 px-3 py-1.5 rounded-r text-blue-950 uppercase">Observaciones / Hallazgos</label>
         <Textarea 
           value={formData.observaciones}
           onChange={(e) => setFormData({...formData, observaciones: e.target.value})}
-          className={`w-full h-24 border ${borderColor} bg-white text-slate-950 font-medium placeholder:text-slate-500 rounded-none resize-none p-2 text-sm`}
+          className="w-full h-24 border border-blue-900/30 bg-white text-slate-950 font-medium placeholder:text-slate-500 rounded-xl resize-none p-3 text-sm focus:border-blue-600"
           placeholder="..."
           disabled={isAdminMode}
         />
@@ -642,49 +640,51 @@ export default function VendorEvaluationForm({
 
       {/* Rating Table - Static for now, could be dynamic if needed */}
       <div className="mb-6 text-slate-950">
-        <h3 className="font-bold mb-2 uppercase text-center border-b border-black text-slate-950">Niveles de Evaluación del Vendedor</h3>
-        <table className={`w-full text-xs border-collapse border ${borderColor} text-slate-950`}>
-          <thead>
-            <tr className={`${headerBg} text-slate-950`}>
-              <th className={`border ${borderColor} px-2 py-1 text-center w-32`}>Rango %</th>
-              <th className={`border ${borderColor} px-2 py-1 text-center w-1/3`}>Calificacion</th>
-              <th className={`border ${borderColor} px-2 py-1 text-center`}>Perfil del Vendedor</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className={Math.round(totalScore) >= 95 ? "bg-green-200" : ""}>
-              <td className={`border ${borderColor} px-2 py-1 font-bold text-center`}>95% - 100%</td>
-              <td className={`border ${borderColor} px-2 py-1 font-bold text-center`}>Excelente / Top Performer</td>
-              <td className={`border ${borderColor} px-2 py-1 text-center`}>Supera expectativas, modelo a seguir.</td>
-            </tr>
-            <tr className={Math.round(totalScore) >= 80 && Math.round(totalScore) <= 94 ? "bg-blue-200" : ""}>
-              <td className={`border ${borderColor} px-2 py-1 font-bold text-center`}>80% - 94%</td>
-              <td className={`border ${borderColor} px-2 py-1 font-bold text-center`}>Bueno / Competente</td>
-              <td className={`border ${borderColor} px-2 py-1 text-center`}>Cumple con los estándares requeridos.</td>
-            </tr>
-            <tr className={Math.round(totalScore) >= 60 && Math.round(totalScore) <= 79 ? "bg-yellow-200" : ""}>
-              <td className={`border ${borderColor} px-2 py-1 font-bold text-center`}>60% - 79%</td>
-              <td className={`border ${borderColor} px-2 py-1 font-bold text-center`}>Regular / En Observación</td>
-              <td className={`border ${borderColor} px-2 py-1 text-center`}>Necesita mejorar en áreas específicas.</td>
-            </tr>
-            <tr className={Math.round(totalScore) < 60 ? "bg-red-200" : ""}>
-              <td className={`border ${borderColor} px-2 py-1 font-bold text-center`}>Menos del 60%</td>
-              <td className={`border ${borderColor} px-2 py-1 font-bold text-center`}>Mediocre / Deficiente</td>
-              <td className={`border ${borderColor} px-2 py-1 text-center`}>No cumple con los requisitos mínimos.</td>
-            </tr>
-          </tbody>
-        </table>
+        <h3 className="font-black mb-3 uppercase text-center bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-950 text-white py-2 px-4 rounded-xl shadow-xs">Niveles de Evaluación del Vendedor</h3>
+        <div className="overflow-x-auto rounded-xl border border-blue-900/20 shadow-xs">
+          <table className={`w-full text-xs border-collapse border ${borderColor} text-slate-950`}>
+            <thead>
+              <tr className={`${headerBg} text-white`}>
+                <th className="border border-blue-800 px-2 py-2 text-center w-32 text-white font-bold">Rango %</th>
+                <th className="border border-blue-800 px-2 py-2 text-center w-1/3 text-white font-bold">Calificacion</th>
+                <th className="border border-blue-800 px-2 py-2 text-center text-white font-bold">Perfil del Vendedor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className={Math.round(totalScore) >= 95 ? "bg-emerald-100" : ""}>
+                <td className={`border ${borderColor} px-2 py-1.5 font-bold text-center text-emerald-800`}>95% - 100%</td>
+                <td className={`border ${borderColor} px-2 py-1.5 font-bold text-center`}>Excelente / Top Performer</td>
+                <td className={`border ${borderColor} px-2 py-1.5 text-center`}>Supera expectativas, modelo a seguir.</td>
+              </tr>
+              <tr className={Math.round(totalScore) >= 80 && Math.round(totalScore) <= 94 ? "bg-blue-100" : ""}>
+                <td className={`border ${borderColor} px-2 py-1.5 font-bold text-center text-blue-800`}>80% - 94%</td>
+                <td className={`border ${borderColor} px-2 py-1.5 font-bold text-center`}>Bueno / Competente</td>
+                <td className={`border ${borderColor} px-2 py-1.5 text-center`}>Cumple con los estándares requeridos.</td>
+              </tr>
+              <tr className={Math.round(totalScore) >= 60 && Math.round(totalScore) <= 79 ? "bg-amber-100" : ""}>
+                <td className={`border ${borderColor} px-2 py-1.5 font-bold text-center text-amber-800`}>60% - 79%</td>
+                <td className={`border ${borderColor} px-2 py-1.5 font-bold text-center`}>Regular / En Observación</td>
+                <td className={`border ${borderColor} px-2 py-1.5 text-center`}>Necesita mejorar en áreas específicas.</td>
+              </tr>
+              <tr className={Math.round(totalScore) < 60 ? "bg-red-100" : ""}>
+                <td className={`border ${borderColor} px-2 py-1.5 font-bold text-center text-red-700`}>Menos del 60%</td>
+                <td className={`border ${borderColor} px-2 py-1.5 font-bold text-center`}>Mediocre / Deficiente</td>
+                <td className={`border ${borderColor} px-2 py-1.5 text-center`}>No cumple con los requisitos mínimos.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       
-      <div className="flex justify-end gap-4 print:hidden">
-        <Button variant="outline" onClick={handleExportPDF} className="border-black bg-white text-slate-950 hover:bg-slate-100 font-semibold rounded-none">
+      <div className="flex flex-wrap justify-end gap-3 print:hidden pt-2 border-t border-blue-900/15">
+        <Button onClick={handleExportPDF} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-sm cursor-pointer">
           <Printer className="w-4 h-4 mr-2" /> Exportar a PDF
         </Button>
-        <Button variant="outline" onClick={onCancel} className="border-black bg-white text-slate-950 hover:bg-slate-100 font-semibold rounded-none">
+        <Button onClick={onCancel} className="bg-slate-600 hover:bg-slate-700 text-white font-bold rounded-lg shadow-sm cursor-pointer">
           <X className="w-4 h-4 mr-2" /> Cancelar
         </Button>
-        <Button onClick={handleSubmit} className="bg-blue-700 hover:bg-blue-800 text-white font-bold border-black rounded-none" disabled={isAdminMode}>
+        <Button onClick={handleSubmit} className="bg-yellow-400 hover:bg-yellow-500 text-black font-black rounded-lg shadow-sm cursor-pointer" disabled={isAdminMode}>
           <Save className="w-4 h-4 mr-2" /> {editMode ? 'Actualizar Evaluación' : 'Guardar Evaluación'}
         </Button>
       </div>

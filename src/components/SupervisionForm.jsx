@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Download, Trash2, Save, RefreshCw, History, UserPlus, MapPin, Shield, LayoutGrid, FileText, Receipt, Award, Handshake, DollarSign, Target, ShoppingBag } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import Logo from './Logo';
-import FormHeader from './FormHeader';
+import FormHeader, { OfficialFormHeader } from './FormHeader';
 import { getLocalDateString } from '../lib/dateUtils';
 import { verifyPassword } from '../lib/security';
 import { 
@@ -1392,133 +1392,121 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* ====== PRIMERA PLANTILLA: CONTROL DE VIÁTICOS Y SUPERVISIÓN ====== */}
       {(effectiveSection === 'todos' || effectiveSection === 'viaticos') && (
-      <div className="max-w-full mx-auto bg-white text-slate-950 rounded-lg shadow-lg overflow-hidden">
-        {/* Header con logo y título institucional */}
-        <div className="bg-white text-slate-950 p-4 sm:p-6 border-b">
-          <FormHeader 
-            title="CONTROL DE VIÁTICOS Y SUPERVISIÓN" 
-            subtitle="Droguería El Olam • Atención, Servicio y Calidad" 
-            logoSize="small" 
-          />
+      <div className="max-w-full mx-auto bg-white text-slate-950 rounded-2xl shadow-sm border border-blue-900/20 p-4 sm:p-6 md:p-8 overflow-hidden">
+        <OfficialFormHeader title="CONTROL DE VIÁTICOS Y SUPERVISIÓN" />
 
-          {lastSaved && (
-            <p className="text-xs font-semibold text-slate-800 text-center">
-              Último guardado: {formatLastSaved()}
-            </p>
-          )}
-        </div>
+        {lastSaved && (
+          <p className="text-xs font-bold text-blue-900 text-center -mt-3 mb-4">
+            💾 Último guardado automático: {formatLastSaved()}
+          </p>
+        )}
 
         {/* Botones de acción */}
-        <div className="p-4 sm:p-6 border-b bg-gray-50">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-2 sm:gap-3">
+        <div className="p-3 sm:p-4 mb-5 rounded-xl border border-blue-900/20 bg-blue-50/70">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-2.5">
             <button
               onClick={agregarFila}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Agregar</span>
-              <span className="sm:hidden">Agregar</span>
+              <Plus className="w-4 h-4" />
+              <span>Agregar</span>
             </button>
 
             <button
               onClick={exportarExcel}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Download className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Download className="w-4 h-4" />
               <span className="hidden sm:inline">Exportar</span>
               <span className="sm:hidden">Excel</span>
             </button>
 
             <button
               onClick={() => setShowHistorialViaticos(true)}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-900 hover:bg-blue-950 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <History className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Historial</span>
-              <span className="sm:hidden">Historial</span>
+              <History className="w-4 h-4" />
+              <span>Historial</span>
             </button>
 
             <button
               onClick={guardarViaticosEnHistorial}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-yellow-400 hover:bg-yellow-500 text-black font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Save className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Guardar</span>
-              <span className="sm:hidden">Guardar</span>
+              <Save className="w-4 h-4" />
+              <span>Guardar</span>
             </button>
 
             <button
               onClick={() => setShowGestionVendedores(true)}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <UserPlus className="w-4 h-4 sm:w-5 sm:h-5" />
+              <UserPlus className="w-4 h-4" />
               <span className="hidden sm:inline">Vendedores</span>
               <span className="sm:hidden">Vend.</span>
             </button>
 
             <button
               onClick={() => setShowGestionGiras(true)}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-teal-500 hover:bg-teal-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <MapPin className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Giras</span>
-              <span className="sm:hidden">Giras</span>
+              <MapPin className="w-4 h-4" />
+              <span>Giras</span>
             </button>
 
             <button
               onClick={() => setShowHistorialGeneral(true)}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <History className="w-4 h-4 sm:w-5 sm:h-5" />
+              <History className="w-4 h-4" />
               <span className="hidden sm:inline">Ver Historial</span>
               <span className="sm:hidden">Ver Hist.</span>
             </button>
 
             <button
               onClick={limpiarFormulario}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Limpiar</span>
-              <span className="sm:hidden">Limpiar</span>
+              <RefreshCw className="w-4 h-4" />
+              <span>Limpiar</span>
             </button>
           </div>
         </div>
 
         {/* Tabla de viáticos */}
         {viaticos.length > 0 ? (
-          <div className="p-2 sm:p-6 text-slate-950">
+          <div className="text-slate-950">
             {/* Vista móvil (cards) */}
             <div className="block lg:hidden space-y-3">
               {viaticos.map((item) => (
-                <div key={item.id} className="border rounded-lg p-3 bg-white text-slate-950 border-slate-300">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm font-bold text-blue-900">No. {item.no}</span>
+                <div key={item.id} className="border-2 border-blue-900/20 rounded-xl p-3.5 bg-blue-50/30 text-slate-950 shadow-xs">
+                  <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-900/15">
+                    <span className="text-xs font-black bg-blue-900 text-white px-2.5 py-1 rounded-lg">No. {item.no}</span>
                     <button
                       onClick={() => eliminarFila(item.id)}
-                      className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-full"
+                      className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-xs"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Fecha</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Fecha</label>
                       <input
                         type="date"
                         value={item.fecha}
                         onChange={(e) => actualizarCampo(item.id, 'fecha', e.target.value)}
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Vendedor</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Vendedor</label>
                       <select
                         value={item.vendedor}
                         onChange={(e) => actualizarCampo(item.id, 'vendedor', e.target.value)}
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                       >
                         <option value="">Seleccionar vendedor</option>
                         {vendedores.map((vendedor, idx) => (
@@ -1528,11 +1516,11 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Gira</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Gira</label>
                       <select
                         value={item.gira}
                         onChange={(e) => actualizarCampo(item.id, 'gira', e.target.value)}
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                       >
                         <option value="">Seleccionar gira</option>
                         {giras.map((gira, idx) => (
@@ -1542,18 +1530,18 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Monto Viáticos</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Monto Viáticos</label>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-950">Q</span>
+                        <span className="text-sm font-black text-blue-900">Q</span>
                         <input
                           type="text"
                           value={item.monto}
                           onChange={(e) => actualizarCampo(item.id, 'monto', e.target.value)}
                           placeholder="0.00"
-                          className="flex-1 px-2 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                          className="flex-1 px-2.5 py-1.5 bg-white text-blue-950 font-bold placeholder:text-slate-400 border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                         />
                       </div>
-                      <p className="text-xs font-semibold text-slate-800 mt-1">{formatearMoneda(item.monto)}</p>
+                      <p className="text-xs font-bold text-emerald-700 mt-1">{formatearMoneda(item.monto)}</p>
                     </div>
                   </div>
                 </div>
@@ -1561,49 +1549,49 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
             </div>
 
             {/* Vista desktop (tabla) */}
-            <div className="hidden lg:block overflow-x-auto">
+            <div className="hidden lg:block overflow-x-auto rounded-xl border border-blue-900/20 shadow-sm">
               <table className="w-full border-collapse text-slate-950">
                 <thead>
-                  <tr className="bg-blue-100 text-slate-950">
-                    <th className="border border-slate-300 px-3 py-3 text-center font-bold text-slate-950 text-sm">
+                  <tr className="bg-gradient-to-r from-blue-900 to-blue-950 text-white">
+                    <th className="border border-blue-800 px-3 py-3 text-center font-bold text-white text-sm">
                       No.
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Fecha
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Vendedor
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Gira
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-right font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-right font-bold text-white text-sm">
                       Monto Viáticos
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-center font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-center font-bold text-white text-sm">
                       Acciones
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {viaticos.map((item) => (
-                    <tr key={item.id} className="hover:bg-gray-50 text-slate-950">
-                      <td className="border border-slate-300 px-3 py-2 text-center font-bold text-slate-950">
+                    <tr key={item.id} className="hover:bg-blue-50/40 text-slate-950">
+                      <td className="border border-blue-900/20 px-3 py-2 text-center font-black text-blue-950 bg-blue-50/40">
                         {item.no}
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <input
                           type="date"
                           value={item.fecha}
                           onChange={(e) => actualizarCampo(item.id, 'fecha', e.target.value)}
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-300 rounded text-sm focus:border-blue-600 focus:outline-none"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                         />
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <select
                           value={item.vendedor}
                           onChange={(e) => actualizarCampo(item.id, 'vendedor', e.target.value)}
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-300 rounded text-sm focus:border-blue-600 focus:outline-none"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                         >
                           <option value="">Seleccionar vendedor</option>
                           {vendedores.map((vendedor, idx) => (
@@ -1611,11 +1599,11 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                           ))}
                         </select>
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <select
                           value={item.gira}
                           onChange={(e) => actualizarCampo(item.id, 'gira', e.target.value)}
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-300 rounded text-sm focus:border-blue-600 focus:outline-none"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                         >
                           <option value="">Seleccionar gira</option>
                           {giras.map((gira, idx) => (
@@ -1623,22 +1611,22 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                           ))}
                         </select>
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <div className="flex items-center gap-1">
-                          <span className="text-sm font-bold text-slate-950">Q</span>
+                          <span className="text-sm font-black text-blue-900">Q</span>
                           <input
                             type="text"
                             value={item.monto}
                             onChange={(e) => actualizarCampo(item.id, 'monto', e.target.value)}
                             placeholder="0.00"
-                            className="flex-1 px-2 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-300 rounded text-sm text-right focus:border-blue-600 focus:outline-none"
+                            className="flex-1 px-2 py-1.5 bg-white text-blue-950 font-bold placeholder:text-slate-400 border border-blue-900/30 rounded-lg text-sm text-right focus:border-blue-600 focus:outline-none"
                           />
                         </div>
                       </td>
-                      <td className="border border-slate-300 px-2 py-2 text-center">
+                      <td className="border border-blue-900/20 px-2 py-2 text-center">
                         <button
                           onClick={() => eliminarFila(item.id)}
-                          className="p-2 bg-red-600 hover:bg-red-700 text-white rounded transition-all"
+                          className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all shadow-xs"
                           title="Eliminar fila"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1648,49 +1636,49 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr className="bg-blue-50 font-bold text-slate-950">
-                    <td colSpan="4" className="border border-slate-300 px-3 py-3 text-right text-lg text-slate-950">
+                  <tr className="bg-blue-100 font-black text-blue-950">
+                    <td colSpan="4" className="border border-blue-900/20 px-3 py-3 text-right text-base uppercase">
                       TOTAL:
                     </td>
-                    <td className="border border-slate-300 px-3 py-3 text-right text-lg text-blue-950">
+                    <td className="border border-blue-900/20 px-3 py-3 text-right text-lg text-emerald-700">
                       {formatearMoneda(calcularTotal())}
                     </td>
-                    <td className="border border-slate-300"></td>
+                    <td className="border border-blue-900/20"></td>
                   </tr>
                 </tfoot>
               </table>
             </div>
           </div>
         ) : (
-          <div className="text-center py-12 bg-slate-50 p-4 text-slate-950">
-            <Plus className="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-slate-600 mb-4" />
-            <p className="text-slate-900 font-semibold text-base sm:text-lg mb-2">
+          <div className="text-center py-12 bg-blue-50/50 border-2 border-dashed border-blue-300 rounded-xl p-4 text-slate-950">
+            <Plus className="w-12 h-12 sm:w-14 sm:h-14 mx-auto text-blue-600 mb-3" />
+            <p className="text-blue-950 font-bold text-base sm:text-lg mb-1">
               No hay datos en el control de viáticos
             </p>
-            <p className="text-slate-800 font-medium text-sm mb-4">
-              Haz clic en "Agregar Fila" para comenzar
+            <p className="text-blue-800 font-medium text-sm">
+              Haz clic en &ldquo;Agregar&rdquo; para comenzar
             </p>
           </div>
         )}
 
         {/* Resumen y total */}
         {viaticos.length > 0 && (
-          <div className="p-4 sm:p-6 bg-blue-50 border-t text-slate-950">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+          <div className="mt-5 p-4 sm:p-5 bg-blue-50/90 border-l-4 border-blue-900 rounded-xl text-slate-950 shadow-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-2">
               <div>
-                <p className="text-slate-950 text-sm sm:text-base">
+                <p className="text-blue-950 text-sm sm:text-base">
                   <span className="font-bold">Total de registros:</span> {viaticos.length}
                 </p>
               </div>
               <div>
-                <p className="text-slate-950 text-base sm:text-lg font-bold text-right">
+                <p className="text-blue-950 text-base sm:text-lg font-black sm:text-right">
                   <span className="text-blue-950">GRAN TOTAL:</span>{' '}
-                  <span className="text-blue-950">{formatearMoneda(calcularTotal())}</span>
+                  <span className="text-emerald-700">{formatearMoneda(calcularTotal())}</span>
                 </p>
               </div>
             </div>
 
-            <p className="text-xs font-medium text-slate-800 mt-3">
+            <p className="text-xs font-semibold text-blue-900 mt-2">
               💾 Los datos se guardan automáticamente cada 2 minutos y persisten al cambiar de formulario.
             </p>
           </div>
@@ -1700,105 +1688,89 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* ====== SEGUNDA PLANTILLA: CONTROL DE RECIBOS DE CAJA ====== */}
       {(effectiveSection === 'todos' || effectiveSection === 'recibos') && (
-      <div className={`max-w-full mx-auto bg-white text-slate-950 rounded-lg shadow-lg overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
-        {/* Header del segundo formulario */}
-        <div className="bg-white text-slate-950 p-4 sm:p-6 border-b">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-24"></div>
-            <div className="flex-1 text-center">
-              <h2 className="text-2xl sm:text-3xl font-bold text-blue-950">
-                Control de Recibos de Caja
-              </h2>
-              <p className="text-sm font-medium text-slate-800 mt-1">Droguería El Olam</p>
-            </div>
-            <div className="w-24"></div>
-          </div>
-        </div>
+      <div className={`max-w-full mx-auto bg-white text-slate-950 rounded-2xl shadow-sm border border-blue-900/20 p-4 sm:p-6 md:p-8 overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
+        <OfficialFormHeader title="CONTROL DE RECIBOS DE CAJA" />
 
         {/* Botones de acción para recibos */}
-        <div className="p-4 sm:p-6 border-b bg-gray-50">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
+        <div className="p-3 sm:p-4 mb-5 rounded-xl border border-blue-900/20 bg-blue-50/70">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
             <button
               onClick={agregarFilaRecibos}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Agregar</span>
-              <span className="sm:hidden">Agregar</span>
+              <Plus className="w-4 h-4" />
+              <span>Agregar</span>
             </button>
 
             <button
               onClick={exportarExcelRecibos}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Download className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Download className="w-4 h-4" />
               <span className="hidden sm:inline">Exportar</span>
               <span className="sm:hidden">Excel</span>
             </button>
 
             <button
               onClick={() => setShowHistorialRecibos(true)}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-900 hover:bg-blue-950 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <History className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Historial</span>
-              <span className="sm:hidden">Historial</span>
+              <History className="w-4 h-4" />
+              <span>Historial</span>
             </button>
 
             <button
               onClick={guardarRecibosEnHistorial}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-yellow-400 hover:bg-yellow-500 text-black font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Save className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Guardar</span>
-              <span className="sm:hidden">Guardar</span>
+              <Save className="w-4 h-4" />
+              <span>Guardar</span>
             </button>
 
             <button
               onClick={limpiarFormularioRecibos}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Limpiar</span>
-              <span className="sm:hidden">Limpiar</span>
+              <RefreshCw className="w-4 h-4" />
+              <span>Limpiar</span>
             </button>
           </div>
         </div>
 
         {/* Tabla de recibos */}
         {recibos.length > 0 ? (
-          <div className="p-2 sm:p-6 text-slate-950">
+          <div className="text-slate-950">
             {/* Vista móvil (cards) */}
             <div className="block lg:hidden space-y-3">
               {recibos.map((item) => (
-                <div key={item.id} className="border rounded-lg p-3 bg-white text-slate-950 border-slate-300">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm font-bold text-blue-900">No. {item.no}</span>
+                <div key={item.id} className="border-2 border-blue-900/20 rounded-xl p-3.5 bg-blue-50/30 text-slate-950 shadow-xs">
+                  <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-900/15">
+                    <span className="text-xs font-black bg-blue-900 text-white px-2.5 py-1 rounded-lg">No. {item.no}</span>
                     <button
                       onClick={() => eliminarFilaRecibos(item.id)}
-                      className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-full"
+                      className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-xs"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Fecha</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Fecha</label>
                       <input
                         type="date"
                         value={item.fecha}
                         onChange={(e) => actualizarCampoRecibos(item.id, 'fecha', e.target.value)}
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Vendedor</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Vendedor</label>
                       <select
                         value={item.vendedor}
                         onChange={(e) => actualizarCampoRecibos(item.id, 'vendedor', e.target.value)}
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                       >
                         <option value="">Seleccionar vendedor</option>
                         {vendedores.map((vendedor, idx) => (
@@ -1808,11 +1780,11 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Gira Visitada</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Gira Visitada</label>
                       <select
                         value={item.giraVisitada}
                         onChange={(e) => actualizarCampoRecibos(item.id, 'giraVisitada', e.target.value)}
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                       >
                         <option value="">Seleccionar gira</option>
                         {giras.map((gira, idx) => (
@@ -1822,35 +1794,35 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Correlativo Inicial</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Correlativo Inicial</label>
                       <input
                         type="text"
                         value={item.correlativoInicial}
                         onChange={(e) => actualizarCampoRecibos(item.id, 'correlativoInicial', e.target.value)}
                         placeholder="Número inicial"
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold placeholder:text-slate-400 border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Correlativo Final</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Correlativo Final</label>
                       <input
                         type="text"
                         value={item.correlativoFinal}
                         onChange={(e) => actualizarCampoRecibos(item.id, 'correlativoFinal', e.target.value)}
                         placeholder="Número final"
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold placeholder:text-slate-400 border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Observaciones</label>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Observaciones</label>
                       <textarea
                         value={item.observaciones || ''}
                         onChange={(e) => actualizarCampoRecibos(item.id, 'observaciones', e.target.value)}
                         placeholder="Notas adicionales"
                         rows="2"
-                        className="w-full px-2 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded text-sm focus:border-blue-600 focus:outline-none resize-y"
+                        className="w-full px-2.5 py-1.5 bg-white text-blue-950 font-semibold placeholder:text-slate-400 border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none resize-y"
                       />
                     </div>
                   </div>
@@ -1859,55 +1831,55 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
             </div>
 
             {/* Vista desktop (tabla) */}
-            <div className="hidden lg:block overflow-x-auto">
+            <div className="hidden lg:block overflow-x-auto rounded-xl border border-blue-900/20 shadow-sm">
               <table className="w-full border-collapse text-slate-950">
                 <thead>
-                  <tr className="bg-blue-100 text-slate-950">
-                    <th className="border border-slate-300 px-3 py-3 text-center font-bold text-slate-950 text-sm">
+                  <tr className="bg-gradient-to-r from-blue-900 to-blue-950 text-white">
+                    <th className="border border-blue-800 px-3 py-3 text-center font-bold text-white text-sm">
                       No.
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Fecha
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Vendedor
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Gira Visitada
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-center font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-center font-bold text-white text-sm">
                       Correlativo Inicial
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-center font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-center font-bold text-white text-sm">
                       Correlativo Final
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Observaciones
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-center font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-center font-bold text-white text-sm">
                       Acciones
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {recibos.map((item) => (
-                    <tr key={item.id} className="hover:bg-gray-50 text-slate-950">
-                      <td className="border border-slate-300 px-3 py-2 text-center font-bold text-slate-950">
+                    <tr key={item.id} className="hover:bg-blue-50/40 text-slate-950">
+                      <td className="border border-blue-900/20 px-3 py-2 text-center font-black text-blue-950 bg-blue-50/40">
                         {item.no}
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <input
                           type="date"
                           value={item.fecha}
                           onChange={(e) => actualizarCampoRecibos(item.id, 'fecha', e.target.value)}
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-300 rounded text-sm focus:border-blue-600 focus:outline-none"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                         />
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <select
                           value={item.vendedor}
                           onChange={(e) => actualizarCampoRecibos(item.id, 'vendedor', e.target.value)}
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-300 rounded text-sm focus:border-blue-600 focus:outline-none"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                         >
                           <option value="">Seleccionar vendedor</option>
                           {vendedores.map((vendedor, idx) => (
@@ -1915,11 +1887,11 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                           ))}
                         </select>
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <select
                           value={item.giraVisitada}
                           onChange={(e) => actualizarCampoRecibos(item.id, 'giraVisitada', e.target.value)}
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold border border-slate-300 rounded text-sm focus:border-blue-600 focus:outline-none"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none"
                         >
                           <option value="">Seleccionar gira</option>
                           {giras.map((gira, idx) => (
@@ -1927,37 +1899,37 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                           ))}
                         </select>
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <input
                           type="text"
                           value={item.correlativoInicial}
                           onChange={(e) => actualizarCampoRecibos(item.id, 'correlativoInicial', e.target.value)}
                           placeholder="Número inicial"
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-300 rounded text-sm text-center focus:border-blue-600 focus:outline-none"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold placeholder:text-slate-400 border border-blue-900/30 rounded-lg text-sm text-center focus:border-blue-600 focus:outline-none"
                         />
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <input
                           type="text"
                           value={item.correlativoFinal}
                           onChange={(e) => actualizarCampoRecibos(item.id, 'correlativoFinal', e.target.value)}
                           placeholder="Número final"
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-300 rounded text-sm text-center focus:border-blue-600 focus:outline-none"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold placeholder:text-slate-400 border border-blue-900/30 rounded-lg text-sm text-center focus:border-blue-600 focus:outline-none"
                         />
                       </td>
-                      <td className="border border-slate-300 px-2 py-2">
+                      <td className="border border-blue-900/20 px-2 py-2">
                         <textarea
                           value={item.observaciones || ''}
                           onChange={(e) => actualizarCampoRecibos(item.id, 'observaciones', e.target.value)}
                           placeholder="Notas adicionales"
                           rows="2"
-                          className="w-full px-2 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-300 rounded text-sm focus:border-blue-600 focus:outline-none resize-y"
+                          className="w-full px-2 py-1.5 bg-white text-blue-950 font-semibold placeholder:text-slate-400 border border-blue-900/30 rounded-lg text-sm focus:border-blue-600 focus:outline-none resize-y"
                         />
                       </td>
-                      <td className="border border-slate-300 px-2 py-2 text-center">
+                      <td className="border border-blue-900/20 px-2 py-2 text-center">
                         <button
                           onClick={() => eliminarFilaRecibos(item.id)}
-                          className="p-2 bg-red-600 hover:bg-red-700 text-white rounded transition-all"
+                          className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all shadow-xs"
                           title="Eliminar fila"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1970,29 +1942,27 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
             </div>
           </div>
         ) : (
-          <div className="text-center py-12 bg-slate-50 p-4 text-slate-950">
-            <Plus className="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-slate-600 mb-4" />
-            <p className="text-slate-900 font-semibold text-base sm:text-lg mb-2">
+          <div className="text-center py-12 bg-blue-50/50 border-2 border-dashed border-blue-300 rounded-xl p-4 text-slate-950">
+            <Plus className="w-12 h-12 sm:w-14 sm:h-14 mx-auto text-blue-600 mb-3" />
+            <p className="text-blue-950 font-bold text-base sm:text-lg mb-1">
               No hay datos en el control de recibos de caja
             </p>
-            <p className="text-slate-800 font-medium text-sm mb-4">
-              Haz clic en "Agregar Fila" para comenzar
+            <p className="text-blue-800 font-medium text-sm">
+              Haz clic en &ldquo;Agregar&rdquo; para comenzar
             </p>
           </div>
         )}
 
         {/* Resumen de recibos */}
         {recibos.length > 0 && (
-          <div className="p-4 sm:p-6 bg-blue-50 border-t text-slate-950">
-            <div className="grid grid-cols-1 sm:grid-cols-1 gap-4 mb-4">
-              <div>
-                <p className="text-slate-950 text-sm sm:text-base">
-                  <span className="font-bold">Total de registros:</span> {recibos.length}
-                </p>
-              </div>
+          <div className="mt-5 p-4 sm:p-5 bg-blue-50/90 border-l-4 border-blue-900 rounded-xl text-slate-950 shadow-xs">
+            <div className="mb-2">
+              <p className="text-blue-950 text-sm sm:text-base">
+                <span className="font-bold">Total de registros:</span> {recibos.length}
+              </p>
             </div>
 
-            <p className="text-xs font-medium text-slate-800 mt-3">
+            <p className="text-xs font-semibold text-blue-900 mt-2">
               💾 Los datos se guardan automáticamente cada 2 minutos y persisten al cambiar de formulario.
             </p>
           </div>
@@ -2003,79 +1973,62 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* ====== TERCERA PLANTILLA: EVALUACIÓN DE VENDEDOR ====== */}
       {(effectiveSection === 'todos' || effectiveSection === 'evaluaciones') && (
-      <div className={`max-w-full mx-auto bg-white text-slate-950 rounded-lg shadow-lg overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
-        {/* Header del tercer formulario */}
-        <div className="bg-white text-slate-950 p-4 sm:p-6 border-b">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-24"></div>
-            <div className="flex-1 text-center">
-              <h2 className="text-2xl sm:text-3xl font-bold text-blue-950">
-                Evaluación de Vendedor
-              </h2>
-              <p className="text-sm font-medium text-slate-800 mt-1">Droguería El Olam</p>
-            </div>
-            <div className="w-24"></div>
-          </div>
-        </div>
+      <div className={`max-w-full mx-auto bg-white text-slate-950 rounded-2xl shadow-sm border border-blue-900/20 p-4 sm:p-6 md:p-8 overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
+        <OfficialFormHeader title="EVALUACIÓN DE VENDEDOR" />
 
         {/* Botones de acción para evaluaciones */}
-        <div className="p-4 sm:p-6 border-b bg-gray-50">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
+        <div className="p-3 sm:p-4 mb-5 rounded-xl border border-blue-900/20 bg-blue-50/70">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
             <button
               onClick={agregarEvaluacion}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Agregar</span>
-              <span className="sm:hidden">Agregar</span>
+              <Plus className="w-4 h-4" />
+              <span>Agregar</span>
             </button>
 
             <button
               onClick={exportarPDFEvaluaciones}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Download className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Download className="w-4 h-4" />
               <span className="hidden sm:inline">Exportar PDF</span>
               <span className="sm:hidden">PDF</span>
             </button>
 
             <button
               onClick={() => setShowHistorialEvaluaciones(true)}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-900 hover:bg-blue-950 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <History className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Historial</span>
-              <span className="sm:hidden">Historial</span>
+              <History className="w-4 h-4" />
+              <span>Historial</span>
             </button>
 
             <button
               onClick={guardarEvaluacionesEnHistorial}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-yellow-400 hover:bg-yellow-500 text-black font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
-              <Save className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Guardar</span>
-              <span className="sm:hidden">Guardar</span>
+              <Save className="w-4 h-4" />
+              <span>Guardar</span>
             </button>
 
-              <button
-                onClick={() => setShowGestionRutas(true)}
-                className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-pink-500 hover:bg-pink-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
-              >
-                <MapPin className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span className="hidden sm:inline">Rutas</span>
-                <span className="sm:hidden">Rutas</span>
-              </button>
+            <button
+              onClick={() => setShowGestionRutas(true)}
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-pink-600 hover:bg-pink-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
+            >
+              <MapPin className="w-4 h-4" />
+              <span>Rutas</span>
+            </button>
 
-              <button
-                onClick={limpiarFormularioEvaluaciones}
-                className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
-              >
-                <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span className="hidden sm:inline">Limpiar</span>
-                <span className="sm:hidden">Limpiar</span>
-              </button>
-            </div>
+            <button
+              onClick={limpiarFormularioEvaluaciones}
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Limpiar</span>
+            </button>
           </div>
+        </div>
 
           {/* Formulario de Nueva Evaluación o Lista */}
           {showNewEvaluationForm ? (
@@ -2093,22 +2046,22 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
             <>
               {/* Lista de evaluaciones */}
               {evaluaciones.length > 0 ? (
-                <div className="p-2 sm:p-6 space-y-8 text-slate-950">
+                <div className="space-y-6 text-slate-950">
                   {evaluaciones.map((evaluacion) => (
-                    <div key={evaluacion.id} className="border-2 border-blue-300 rounded-lg p-4 bg-blue-50 text-slate-950">
-                      <div className="flex justify-between items-center mb-4 bg-white text-slate-950 p-4 rounded shadow">
+                    <div key={evaluacion.id} className="border-2 border-blue-900/25 rounded-2xl overflow-hidden bg-blue-50/40 text-slate-950 shadow-sm">
+                      <div className="flex justify-between items-center p-4 bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-950 text-white">
                         <div>
-                          <h3 className="text-lg font-bold text-blue-950">{evaluacion.vendedor}</h3>
-                          <p className="text-sm font-medium text-slate-800">{evaluacion.ruta} - {evaluacion.fecha}</p>
+                          <h3 className="text-base sm:text-lg font-black text-white">{evaluacion.vendedor}</h3>
+                          <p className="text-xs sm:text-sm font-semibold text-blue-100">{evaluacion.ruta} • {evaluacion.fecha}</p>
                         </div>
-                        <div className="flex items-center gap-4">
-                          <div className="text-right">
-                            <span className="block text-xs font-bold text-slate-700 uppercase">Puntaje Total</span>
-                            <span className="text-2xl font-bold text-blue-950">{calcularPuntajeEvaluacion(evaluacion)}%</span>
+                        <div className="flex items-center gap-3">
+                          <div className="text-right bg-white/15 px-3 py-1 rounded-xl border border-white/20">
+                            <span className="block text-[10px] font-bold text-blue-100 uppercase">Puntaje Total</span>
+                            <span className="text-xl font-black text-amber-300">{calcularPuntajeEvaluacion(evaluacion)}%</span>
                           </div>
                           <button
                             onClick={() => eliminarEvaluacion(evaluacion.id)}
-                            className="p-2 bg-red-600 hover:bg-red-700 text-white rounded transition-all"
+                            className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all shadow-sm"
                             title="Eliminar evaluación"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -2117,25 +2070,25 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                       </div>
                       
                       {/* Vista previa compacta de aspectos */}
-                      <div className="bg-white text-slate-950 rounded p-4 shadow overflow-x-auto">
-                        <table className="w-full text-xs text-slate-950">
+                      <div className="p-4 bg-white text-slate-950 overflow-x-auto">
+                        <table className="w-full text-xs text-slate-950 border-collapse">
                           <thead>
-                            <tr className="border-b border-slate-300 text-slate-950">
-                              <th className="text-left py-1 font-bold">Aspecto</th>
-                              <th className="text-right py-1 font-bold">Puntaje</th>
+                            <tr className="bg-blue-50 text-blue-950 border-b-2 border-blue-900/20">
+                              <th className="text-left py-2 px-2 font-black uppercase">Aspecto</th>
+                              <th className="text-right py-2 px-2 font-black uppercase">Puntaje</th>
                             </tr>
                           </thead>
                           <tbody>
                             {evaluacion.aspectos.map((asp, idx) => (
-                              <tr key={idx} className="border-b border-slate-200 text-slate-900">
-                                <td className="py-1 font-medium">{asp.aspecto}</td>
-                                <td className="py-1 text-right font-semibold">{asp.porcentajeRecibido}/{asp.porcentaje}</td>
+                              <tr key={idx} className="border-b border-blue-900/10 text-blue-950 hover:bg-blue-50/40">
+                                <td className="py-1.5 px-2 font-semibold">{asp.aspecto}</td>
+                                <td className="py-1.5 px-2 text-right font-black text-blue-700">{asp.porcentajeRecibido}/{asp.porcentaje}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                         {evaluacion.observaciones && (
-                          <div className="mt-2 text-sm font-medium text-slate-800 italic">
+                          <div className="mt-3 text-xs sm:text-sm font-semibold text-blue-950 bg-blue-50/70 border-l-4 border-blue-900 px-3 py-2 rounded-r italic">
                             Nota: {evaluacion.observaciones}
                           </div>
                         )}
@@ -2144,13 +2097,13 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-slate-50 p-4 text-slate-950">
-                  <Plus className="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-slate-600 mb-4" />
-                  <p className="text-slate-900 font-semibold text-base sm:text-lg mb-2">
+                <div className="text-center py-12 bg-blue-50/50 border-2 border-dashed border-blue-300 rounded-xl p-4 text-slate-950">
+                  <Plus className="w-12 h-12 sm:w-14 sm:h-14 mx-auto text-blue-600 mb-3" />
+                  <p className="text-blue-950 font-bold text-base sm:text-lg mb-1">
                     No hay evaluaciones registradas
                   </p>
-                  <p className="text-slate-800 font-medium text-sm mb-4">
-                    Haz clic en "Agregar" para comenzar una nueva evaluación detallada
+                  <p className="text-blue-800 font-medium text-sm">
+                    Haz clic en &ldquo;Agregar&rdquo; para comenzar una nueva evaluación detallada
                   </p>
                 </div>
               )}
@@ -2159,16 +2112,14 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
           {/* Resumen de evaluaciones */}
           {!showNewEvaluationForm && evaluaciones.length > 0 && (
-            <div className="p-4 sm:p-6 bg-blue-50 border-t text-slate-950">
-              <div className="grid grid-cols-1 sm:grid-cols-1 gap-4 mb-4">
-                <div>
-                  <p className="text-slate-950 text-sm sm:text-base">
-                    <span className="font-bold">Total de evaluaciones:</span> {evaluaciones.length}
-                  </p>
-                </div>
+            <div className="mt-5 p-4 sm:p-5 bg-blue-50/90 border-l-4 border-blue-900 rounded-xl text-slate-950 shadow-xs">
+              <div className="mb-2">
+                <p className="text-blue-950 text-sm sm:text-base">
+                  <span className="font-bold">Total de evaluaciones:</span> {evaluaciones.length}
+                </p>
               </div>
 
-              <p className="text-xs font-medium text-slate-800 mt-3">
+              <p className="text-xs font-semibold text-blue-900 mt-2">
                 💾 Los datos se guardan automáticamente cada 2 minutos y persisten al cambiar de formulario.
               </p>
             </div>
@@ -2179,38 +2130,28 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* ====== CUARTA PLANTILLA: VISITAS PROVEEDORES ====== */}
       {(effectiveSection === 'todos' || effectiveSection === 'visitas') && (
-      <div className={`max-w-full mx-auto bg-white text-slate-950 rounded-lg shadow-lg overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
-        {/* Header del cuarto formulario */}
-        <div className="bg-white text-slate-950 p-4 sm:p-6 border-b">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-24"></div>
-            <div className="flex-1 text-center">
-              <h2 className="text-2xl sm:text-3xl font-bold text-blue-950">
-                Visitas Proveedores
-              </h2>
-              <p className="text-sm font-medium text-slate-800 mt-1">Droguería El Olam</p>
-            </div>
-            <div className="w-24"></div>
-          </div>
-        </div>
+      <div className={`max-w-full mx-auto bg-white text-slate-950 rounded-2xl shadow-sm border border-blue-900/20 p-4 sm:p-6 md:p-8 overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
+        <OfficialFormHeader title="VISITAS PROVEEDORES" />
 
         {/* Formulario de nueva visita */}
-        <div className="p-4 sm:p-6 border-b bg-slate-50 text-slate-950">
-          <h3 className="text-lg font-bold text-slate-950 mb-4">Agregar Nueva Visita</h3>
+        <div className="p-4 sm:p-5 mb-5 rounded-xl border border-blue-900/20 bg-blue-50/40 text-slate-950">
+          <h3 className="text-sm sm:text-base font-black text-blue-950 mb-4 bg-blue-50/90 border-l-4 border-blue-900 px-3 py-2 rounded-r uppercase tracking-wide">
+            Agregar Nueva Visita
+          </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
             <div>
-              <label className="block text-sm font-bold text-slate-900 mb-2">
+              <label className="block text-sm font-bold text-blue-950 mb-2">
                 Fecha de Visita *
               </label>
               <input
                 type="date"
                 value={nuevaVisita.fechaVisita}
                 onChange={(e) => setNuevaVisita({ ...nuevaVisita, fechaVisita: e.target.value })}
-                className="w-full px-3 py-2 bg-white text-slate-950 font-semibold border border-slate-400 rounded-lg focus:border-blue-600 focus:outline-none"
+                className="w-full px-3 py-2 bg-white text-slate-950 font-semibold border border-blue-900/30 rounded-lg focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-900 mb-2">
+              <label className="block text-sm font-bold text-blue-950 mb-2">
                 Proveedor *
               </label>
               <input
@@ -2218,11 +2159,11 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                 value={nuevaVisita.proveedor}
                 onChange={(e) => setNuevaVisita({ ...nuevaVisita, proveedor: e.target.value })}
                 placeholder="Nombre del proveedor"
-                className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:border-blue-600 focus:outline-none"
+                className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-blue-900/30 rounded-lg focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-900 mb-2">
+              <label className="block text-sm font-bold text-blue-950 mb-2">
                 Representante *
               </label>
               <input
@@ -2230,11 +2171,11 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                 value={nuevaVisita.representante}
                 onChange={(e) => setNuevaVisita({ ...nuevaVisita, representante: e.target.value })}
                 placeholder="Nombre del representante"
-                className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:border-blue-600 focus:outline-none"
+                className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-blue-900/30 rounded-lg focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-slate-900 mb-2">
+              <label className="block text-sm font-bold text-blue-950 mb-2">
                 Teléfono
               </label>
               <input
@@ -2242,13 +2183,13 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                 value={nuevaVisita.telefono}
                 onChange={(e) => setNuevaVisita({ ...nuevaVisita, telefono: e.target.value })}
                 placeholder="Número de teléfono"
-                className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:border-blue-600 focus:outline-none"
+                className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-blue-900/30 rounded-lg focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
               />
             </div>
             <div className="flex items-end">
               <button
                 onClick={agregarVisita}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all shadow-md font-semibold"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all shadow-sm font-bold cursor-pointer"
               >
                 <Plus className="w-5 h-5" />
                 Agregar Visita
@@ -2256,7 +2197,7 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
             </div>
           </div>
           <div>
-            <label className="block text-sm font-bold text-slate-900 mb-2">
+            <label className="block text-sm font-bold text-blue-950 mb-2">
               Temas Tratados
             </label>
             <textarea
@@ -2264,11 +2205,11 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
               onChange={(e) => setNuevaVisita({ ...nuevaVisita, temasTratados: e.target.value })}
               placeholder="Describe los temas tratados en la reunión..."
               rows="3"
-              className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:border-blue-600 focus:outline-none"
+              className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-blue-900/30 rounded-lg focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
             />
           </div>
           <div className="mt-3">
-            <label className="block text-sm font-bold text-slate-900 mb-2">
+            <label className="block text-sm font-bold text-blue-950 mb-2">
               Observaciones
             </label>
             <textarea
@@ -2276,26 +2217,25 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
               onChange={(e) => setNuevaVisita({ ...nuevaVisita, observaciones: e.target.value })}
               placeholder="Notas adicionales u observaciones..."
               rows="3"
-              className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:border-blue-600 focus:outline-none"
+              className="w-full px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-blue-900/30 rounded-lg focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
             />
           </div>
         </div>
 
         {/* Botones de acción */}
-        <div className="p-4 sm:p-6 border-b bg-gray-50">
+        <div className="p-3 sm:p-4 mb-5 rounded-xl border border-blue-900/20 bg-blue-50/70">
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
             <button
               onClick={() => setShowHistorialVisitas(true)}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-900 hover:bg-blue-950 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <History className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Historial</span>
-              <span className="sm:hidden">Historial</span>
+              <span>Historial</span>
             </button>
 
             <button
               onClick={exportarHistorialVisitas}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <Download className="w-4 h-4 sm:w-5 sm:h-5" />
               <span className="hidden sm:inline">Exportar</span>
@@ -2304,38 +2244,36 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
             <button
               onClick={guardarVisitasEnHistorial}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-yellow-400 hover:bg-yellow-500 text-black font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <Save className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Guardar</span>
-              <span className="sm:hidden">Guardar</span>
+              <span>Guardar</span>
             </button>
 
             <button
               onClick={limpiarFormularioVisitas}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Limpiar</span>
-              <span className="sm:hidden">Limpiar</span>
+              <span>Limpiar</span>
             </button>
           </div>
         </div>
 
         {/* Tabla de visitas */}
         {visitas.length > 0 ? (
-          <div className="p-2 sm:p-6 text-slate-950">
+          <div className="text-slate-950">
             {/* Vista móvil (cards) */}
             <div className="block lg:hidden space-y-3">
               {visitas.map((visita) => (
-                <div key={visita.id} className="border rounded-lg p-3 bg-white text-slate-950 border-slate-300">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm font-bold text-blue-900">
+                <div key={visita.id} className="border-2 border-blue-900/20 rounded-xl p-3.5 bg-blue-50/30 text-slate-950 shadow-xs">
+                  <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-900/15">
+                    <span className="text-xs font-black bg-blue-900 text-white px-2.5 py-1 rounded-lg">
                       {new Date(visita.fechaVisita).toLocaleDateString('es-GT')}
                     </span>
                     <button
                       onClick={() => eliminarVisita(visita.id)}
-                      className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-full"
+                      className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-xs"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -2343,24 +2281,24 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
                   <div className="space-y-2">
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Proveedor</label>
-                      <p className="text-sm font-medium text-slate-950">{visita.proveedor}</p>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Proveedor</label>
+                      <p className="text-sm font-semibold text-slate-950">{visita.proveedor}</p>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Representante</label>
-                      <p className="text-sm font-medium text-slate-950">{visita.representante}</p>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Representante</label>
+                      <p className="text-sm font-semibold text-slate-950">{visita.representante}</p>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Teléfono</label>
-                      <p className="text-sm font-medium text-slate-950">{visita.telefono || 'N/A'}</p>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Teléfono</label>
+                      <p className="text-sm font-semibold text-slate-950">{visita.telefono || 'N/A'}</p>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Temas Tratados</label>
-                      <p className="text-sm font-medium text-slate-950">{visita.temasTratados || 'N/A'}</p>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Temas Tratados</label>
+                      <p className="text-sm font-semibold text-slate-950">{visita.temasTratados || 'N/A'}</p>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-900 block mb-1">Observaciones</label>
-                      <p className="text-sm font-medium text-slate-950">{visita.observaciones || 'N/A'}</p>
+                      <label className="text-xs font-bold text-blue-950 block mb-1">Observaciones</label>
+                      <p className="text-sm font-semibold text-slate-950">{visita.observaciones || 'N/A'}</p>
                     </div>
                   </div>
                 </div>
@@ -2368,46 +2306,46 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
             </div>
 
             {/* Vista desktop (tabla) */}
-            <div className="hidden lg:block overflow-x-auto">
+            <div className="hidden lg:block overflow-x-auto rounded-xl border border-blue-900/20 shadow-xs">
               <table className="w-full border-collapse text-slate-950">
                 <thead>
-                  <tr className="bg-blue-100 text-slate-950">
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                  <tr className="bg-gradient-to-r from-blue-900 to-blue-950 text-white">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Fecha de Visita
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Proveedor
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Representante
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Teléfono
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Temas Tratados
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-left font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-left font-bold text-white text-sm">
                       Observaciones
                     </th>
-                    <th className="border border-slate-300 px-3 py-3 text-center font-bold text-slate-950 text-sm">
+                    <th className="border border-blue-800 px-3 py-3 text-center font-bold text-white text-sm">
                       Acciones
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {visitas.map((visita) => (
-                    <tr key={visita.id} className="hover:bg-gray-50 text-slate-950">
-                      <td className="border border-slate-300 px-3 py-2 text-sm font-medium text-slate-950">
+                    <tr key={visita.id} className="hover:bg-blue-50/60 text-slate-950 even:bg-slate-50/60">
+                      <td className="border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-950">
                         {visita.fechaVisita}
                       </td>
-                      <td className="border border-slate-300 px-3 py-2 text-sm font-medium text-slate-950">
+                      <td className="border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-950">
                         {visita.proveedor}
                       </td>
-                      <td className="border border-slate-300 px-3 py-2 text-sm font-medium text-slate-950">
+                      <td className="border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-950">
                         {visita.representante}
                       </td>
-                      <td className="border border-slate-300 px-3 py-2 text-sm font-medium text-slate-950">
+                      <td className="border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-950">
                         {visita.telefono || 'N/A'}
                       </td>
                       <td className="border border-slate-300 px-3 py-2 text-sm font-medium text-slate-950">
@@ -2419,7 +2357,7 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                       <td className="border border-slate-300 px-2 py-2 text-center">
                         <button
                           onClick={() => eliminarVisita(visita.id)}
-                          className="p-2 bg-red-600 hover:bg-red-700 text-white rounded transition-all"
+                          className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all shadow-xs"
                           title="Eliminar visita"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2432,12 +2370,12 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
             </div>
           </div>
         ) : (
-          <div className="text-center py-12 bg-slate-50 p-4 text-slate-950">
-            <Plus className="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-slate-600 mb-4" />
-            <p className="text-slate-900 font-semibold text-base sm:text-lg mb-2">
+          <div className="text-center py-12 bg-blue-50/40 rounded-xl border-2 border-dashed border-blue-900/20 p-4 text-slate-950">
+            <Plus className="w-12 h-12 sm:w-16 sm:h-16 mx-auto text-blue-700 mb-4" />
+            <p className="text-blue-950 font-bold text-base sm:text-lg mb-2">
               No hay visitas de proveedores registradas
             </p>
-            <p className="text-slate-800 font-medium text-sm mb-4">
+            <p className="text-slate-700 font-medium text-sm mb-4">
               Completa el formulario arriba para agregar una nueva visita
             </p>
           </div>
@@ -2445,16 +2383,16 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
         {/* Resumen de visitas */}
         {visitas.length > 0 && (
-          <div className="p-4 sm:p-6 bg-blue-50 border-t text-slate-950">
-            <div className="grid grid-cols-1 sm:grid-cols-1 gap-4 mb-4">
+          <div className="mt-5 p-4 sm:p-5 bg-blue-50/80 border border-blue-900/20 border-l-4 border-l-blue-900 rounded-xl text-slate-950">
+            <div className="grid grid-cols-1 sm:grid-cols-1 gap-4 mb-2">
               <div>
-                <p className="text-slate-950 text-sm sm:text-base">
-                  <span className="font-bold">Total de visitas registradas:</span> {visitas.length}
+                <p className="text-blue-950 text-sm sm:text-base font-bold">
+                  <span className="font-black">Total de visitas registradas:</span> {visitas.length}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs font-medium text-slate-800 mt-3">
+            <p className="text-xs font-medium text-slate-800 mt-2">
               💾 Los datos se guardan automáticamente cada 2 minutos y persisten al cambiar de formulario.
             </p>
           </div>
@@ -2465,36 +2403,23 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* ====== QUINTA PLANTILLA: HISTORIAL DE COMISIONES ====== */}
       {(effectiveSection === 'todos' || effectiveSection === 'comisiones') && (
-      <div className={`max-w-full mx-auto bg-white text-slate-950 rounded-lg shadow-lg overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
-        {/* Header del cuarto formulario */}
-        <div className="bg-white text-slate-950 p-4 sm:p-6 border-b">
-          <div className="flex items-start justify-between mb-4">
-            <Logo size="medium" />
-            <div className="flex-1 text-center">
-              <h2 className="text-2xl sm:text-3xl font-bold text-blue-950">
-                Historial de Comisiones
-              </h2>
-              <p className="text-sm font-medium text-slate-800 mt-1">Droguería El Olam</p>
-            </div>
-            <div className="w-24"></div>
-          </div>
-        </div>
+      <div className={`max-w-full mx-auto bg-white text-slate-950 rounded-2xl shadow-sm border border-blue-900/20 p-4 sm:p-6 md:p-8 overflow-hidden ${standaloneSection ? '' : 'mt-8'}`}>
+        <OfficialFormHeader title="HISTORIAL DE COMISIONES" />
 
         {/* Botones de acción para comisiones */}
-        <div className="p-4 sm:p-6 border-b bg-gray-50">
+        <div className="p-3 sm:p-4 mb-5 rounded-xl border border-blue-900/20 bg-blue-50/70">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
             <button
               onClick={agregarComision}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Agregar</span>
-              <span className="sm:hidden">Agregar</span>
+              <span>Agregar</span>
             </button>
 
             <button
               onClick={exportarExcelComisiones}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <Download className="w-4 h-4 sm:w-5 sm:h-5" />
               <span className="hidden sm:inline">Exportar</span>
@@ -2503,45 +2428,42 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
             <button
               onClick={() => setShowHistorialComisiones(true)}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-blue-900 hover:bg-blue-950 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <History className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Historial</span>
-              <span className="sm:hidden">Historial</span>
+              <span>Historial</span>
             </button>
 
             <button
               onClick={guardarComisionesEnHistorial}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-yellow-400 hover:bg-yellow-500 text-black font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <Save className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Guardar</span>
-              <span className="sm:hidden">Guardar</span>
+              <span>Guardar</span>
             </button>
 
             <button
               onClick={limpiarFormularioComisiones}
-              className="flex items-center justify-center gap-2 px-3 py-2 sm:px-4 sm:py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg transition-all shadow-md text-sm sm:text-base"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-all shadow-sm text-xs sm:text-sm cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="hidden sm:inline">Limpiar</span>
-              <span className="sm:hidden">Limpiar</span>
+              <span>Limpiar</span>
             </button>
           </div>
         </div>
 
         {/* Tabla de comisiones */}
         {comisiones.length > 0 ? (
-          <div className="p-2 sm:p-6 text-slate-950">
+          <div className="text-slate-950">
             {/* Vista móvil (cards) */}
             <div className="block lg:hidden space-y-3">
               {comisiones.map((comision) => (
-                <div key={comision.id} className="border rounded-lg p-3 bg-white text-slate-950 border-slate-300">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm font-bold text-blue-900">No. {comision.no}</span>
+                <div key={comision.id} className="border-2 border-blue-900/20 rounded-xl p-3.5 bg-blue-50/30 text-slate-950 shadow-xs">
+                  <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-900/15">
+                    <span className="text-xs font-black bg-blue-900 text-white px-2.5 py-1 rounded-lg">No. {comision.no}</span>
                     <button
                       onClick={() => eliminarComision(comision.id)}
-                      className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-full"
+                      className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-xs"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -2704,10 +2626,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                     </div>
 
                     {/* Total del registro */}
-                    <div className="mt-3 pt-3 border-t border-slate-300 bg-yellow-50 -mx-3 px-3 py-2">
+                    <div className="mt-3 pt-3 border-t border-amber-300 bg-amber-100 -mx-3.5 -mb-3.5 px-3.5 py-2.5 rounded-b-xl">
                       <div className="flex justify-between items-center">
-                        <span className="text-sm font-bold text-slate-950">Total:</span>
-                        <span className="text-lg font-bold text-blue-950">
+                        <span className="text-sm font-black text-blue-950">Total:</span>
+                        <span className="text-lg font-black text-blue-950">
                           Q {calcularTotalComision(comision).toFixed(2)}
                         </span>
                       </div>
@@ -2718,62 +2640,62 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
             </div>
 
             {/* Vista desktop (tabla) */}
-            <div className="hidden lg:block overflow-x-auto">
+            <div className="hidden lg:block overflow-x-auto rounded-xl border border-blue-900/20 shadow-xs">
               <table className="w-full border-collapse text-slate-950">
                 <thead>
-                  <tr className="bg-blue-100 text-slate-950">
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                  <tr className="bg-gradient-to-r from-blue-900 to-blue-950 text-white">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       No.
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Fecha
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Vendedor
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Anticipo
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Comisiones
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Desc. IVA
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Desc. Seg. Veh.
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Desc. ISR
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Bono Ingreso
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Desc. Celular
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Desc. Ctas. Inc.
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Desc. Compras
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Desc. Prest. Veh.
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Ant. (Préstamo)
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Desc. Varios
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-left font-bold text-white text-xs">
                       Observaciones
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-left font-bold text-slate-950 text-xs bg-yellow-100">
+                    <th className="border border-amber-500 px-2 py-2.5 text-left font-black text-slate-950 text-xs bg-yellow-400">
                       Total
                     </th>
-                    <th className="border border-slate-300 px-2 py-2 text-center font-bold text-slate-950 text-xs">
+                    <th className="border border-blue-800 px-2 py-2.5 text-center font-bold text-white text-xs">
                       Acciones
                     </th>
                   </tr>
@@ -2923,15 +2845,15 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                           className="w-32 px-1 py-1 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-300 rounded text-xs focus:border-blue-600 focus:outline-none resize-y"
                         />
                       </td>
-                      <td className="border border-slate-300 px-2 py-1 text-right bg-yellow-50">
-                        <span className="font-bold text-slate-950 text-xs">
+                      <td className="border border-slate-300 px-2 py-1 text-right bg-amber-100">
+                        <span className="font-black text-blue-950 text-xs">
                           Q {calcularTotalComision(comision).toFixed(2)}
                         </span>
                       </td>
                       <td className="border border-slate-300 px-2 py-1 text-center">
                         <button
                           onClick={() => eliminarComision(comision.id)}
-                          className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded transition-all text-xs"
+                          className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all text-xs shadow-xs"
                         >
                           <Trash2 className="w-3 h-3 inline" />
                         </button>
@@ -2939,57 +2861,57 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                     </tr>
                   ))}
                   {/* Fila de totales generales */}
-                  <tr className="bg-blue-200 font-bold text-slate-950">
-                    <td colSpan="3" className="border border-slate-300 px-2 py-2 text-right text-sm text-slate-950">
+                  <tr className="bg-blue-100 font-black text-blue-950">
+                    <td colSpan="3" className="border border-blue-900/20 px-2 py-2.5 text-right text-sm text-blue-950">
                       TOTALES GENERALES:
                     </td>
-                    <td className="border border-slate-300 px-2 py-2 text-right text-sm text-slate-950">
+                    <td className="border border-blue-900/20 px-2 py-2.5 text-right text-sm text-blue-950">
                       Q {comisiones.reduce((sum, c) => sum + (parseFloat(c.anticipo) || 0), 0).toFixed(2)}
                     </td>
-                    <td className="border border-slate-300 px-2 py-2 text-right text-sm text-slate-950">
+                    <td className="border border-blue-900/20 px-2 py-2.5 text-right text-sm text-blue-950">
                       Q {comisiones.reduce((sum, c) => sum + (parseFloat(c.comisiones) || 0), 0).toFixed(2)}
                     </td>
-                    <td colSpan="13" className="border border-slate-300 px-2 py-2"></td>
+                    <td colSpan="13" className="border border-blue-900/20 px-2 py-2.5"></td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </div>
         ) : (
-          <div className="p-8 text-center text-slate-800 font-medium">
-            <p className="text-lg font-bold text-slate-950">No hay comisiones registradas</p>
-            <p className="text-sm text-slate-800 mt-2">Presiona el botón "Agregar" para comenzar</p>
+          <div className="p-10 text-center bg-blue-50/40 rounded-xl border-2 border-dashed border-blue-900/20 text-slate-800 font-medium">
+            <p className="text-lg font-bold text-blue-950">No hay comisiones registradas</p>
+            <p className="text-sm text-slate-700 mt-2">Presiona el botón "Agregar" para comenzar</p>
           </div>
         )}
 
         {/* Resumen de comisiones */}
         {comisiones.length > 0 && (
-          <div className="p-4 sm:p-6 bg-blue-50 border-t text-slate-950">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+          <div className="mt-5 p-4 sm:p-5 bg-blue-50/80 border border-blue-900/20 border-l-4 border-l-blue-900 rounded-xl text-slate-950">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-3">
               <div>
-                <p className="text-slate-950 text-sm sm:text-base">
-                  <span className="font-bold">Total registros:</span> {comisiones.length}
+                <p className="text-blue-950 text-sm sm:text-base font-bold">
+                  <span className="font-black">Total registros:</span> {comisiones.length}
                 </p>
               </div>
               <div>
-                <p className="text-slate-950 text-sm sm:text-base">
-                  <span className="font-bold">Total Anticipo:</span>{' '}
-                  <span className="text-blue-950 font-bold">
+                <p className="text-blue-950 text-sm sm:text-base font-bold">
+                  <span className="font-black">Total Anticipo:</span>{' '}
+                  <span className="text-emerald-700 font-black">
                     {formatearMoneda(comisiones.reduce((sum, c) => sum + (parseFloat(c.anticipo) || 0), 0))}
                   </span>
                 </p>
               </div>
               <div>
-                <p className="text-slate-950 text-sm sm:text-base">
-                  <span className="font-bold">Total Comisiones:</span>{' '}
-                  <span className="text-blue-950 font-bold">
+                <p className="text-blue-950 text-sm sm:text-base font-bold">
+                  <span className="font-black">Total Comisiones:</span>{' '}
+                  <span className="text-blue-900 font-black">
                     {formatearMoneda(comisiones.reduce((sum, c) => sum + (parseFloat(c.comisiones) || 0), 0))}
                   </span>
                 </p>
               </div>
             </div>
 
-            <p className="text-xs font-medium text-slate-800 mt-3">
+            <p className="text-xs font-medium text-slate-800 mt-2">
               💾 Los datos se guardan automáticamente cada 2 minutos y persisten al cambiar de formulario.
             </p>
           </div>
@@ -3020,10 +2942,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* Modal de Gestión de Vendedores */}
       {showGestionVendedores && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9995] p-4">
-          <div className="bg-white text-slate-950 rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b bg-orange-50">
-              <h3 className="text-2xl font-bold text-orange-900 flex items-center gap-2">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[9995] p-4">
+          <div className="bg-white text-slate-950 rounded-2xl shadow-2xl border border-orange-500/30 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-5 sm:p-6 bg-gradient-to-r from-orange-600 to-amber-600 text-white">
+              <h3 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
                 <UserPlus className="w-6 h-6" />
                 Gestión de Vendedores
               </h3>
@@ -3038,19 +2960,19 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                   onChange={(e) => setNuevoVendedor(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && agregarVendedor()}
                   placeholder="Nombre del nuevo vendedor"
-                  className="flex-1 px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:border-orange-600 focus:outline-none"
+                  className="flex-1 px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-orange-500/40 rounded-lg focus:border-orange-600 focus:outline-none"
                 />
                 <button
                   onClick={agregarVendedor}
-                  className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition-all shadow-md font-semibold"
+                  className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition-all shadow-sm font-bold"
                 >
                   Agregar
                 </button>
               </div>
 
               {/* Lista de vendedores */}
-              <div className="border border-slate-300 rounded-lg max-h-96 overflow-y-auto">
-                <div className="bg-slate-100 px-4 py-2 border-b font-bold text-slate-950">
+              <div className="border border-blue-900/20 rounded-xl overflow-hidden max-h-96 overflow-y-auto">
+                <div className="bg-gradient-to-r from-blue-900 to-blue-950 px-4 py-2.5 font-bold text-white text-sm">
                   Vendedores Registrados ({vendedores.length})
                 </div>
                 <div className="divide-y">
@@ -3085,10 +3007,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* Modal de Gestión de Giras */}
       {showGestionGiras && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9995] p-4">
-          <div className="bg-white text-slate-950 rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b bg-teal-50">
-              <h3 className="text-2xl font-bold text-teal-900 flex items-center gap-2">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[9995] p-4">
+          <div className="bg-white text-slate-950 rounded-2xl shadow-2xl border border-teal-500/30 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-5 sm:p-6 bg-gradient-to-r from-teal-600 to-emerald-600 text-white">
+              <h3 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
                 <MapPin className="w-6 h-6" />
                 Gestión de Giras
               </h3>
@@ -3103,19 +3025,19 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                   onChange={(e) => setNuevaGira(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && agregarGira()}
                   placeholder="Nombre de la nueva gira (ej: Escuintla III #A6)"
-                  className="flex-1 px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:border-teal-600 focus:outline-none"
+                  className="flex-1 px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-teal-500/40 rounded-lg focus:border-teal-600 focus:outline-none"
                 />
                 <button
                   onClick={agregarGira}
-                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg transition-all shadow-md font-semibold"
+                  className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg transition-all shadow-sm font-bold"
                 >
                   Agregar
                 </button>
               </div>
 
               {/* Lista de giras */}
-              <div className="border border-slate-300 rounded-lg max-h-96 overflow-y-auto">
-                <div className="bg-slate-100 px-4 py-2 border-b font-bold text-slate-950">
+              <div className="border border-blue-900/20 rounded-xl overflow-hidden max-h-96 overflow-y-auto">
+                <div className="bg-gradient-to-r from-blue-900 to-blue-950 px-4 py-2.5 font-bold text-white text-sm">
                   Giras Registradas ({giras.length})
                 </div>
                 <div className="divide-y">
@@ -3170,10 +3092,10 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
 
       {/* Modal de Gestión de Rutas */}
       {showGestionRutas && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9995] p-4">
-          <div className="bg-white text-slate-950 rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b bg-pink-50">
-              <h3 className="text-2xl font-bold text-pink-900 flex items-center gap-2">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[9995] p-4">
+          <div className="bg-white text-slate-950 rounded-2xl shadow-2xl border border-pink-500/30 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-5 sm:p-6 bg-gradient-to-r from-pink-600 to-rose-600 text-white">
+              <h3 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
                 <MapPin className="w-6 h-6" />
                 Gestión de Rutas
               </h3>
@@ -3187,18 +3109,18 @@ export default function SupervisionForm({ currentUser = null, autoAuth = true, o
                   onChange={(e) => setNuevaRuta(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && agregarRuta()}
                   placeholder="Nombre de la nueva ruta"
-                  className="flex-1 px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-slate-400 rounded-lg focus:border-pink-600 focus:outline-none"
+                  className="flex-1 px-3 py-2 bg-white text-slate-950 font-semibold placeholder:text-slate-500 border border-pink-500/40 rounded-lg focus:border-pink-600 focus:outline-none"
                 />
                 <button
                   onClick={agregarRuta}
-                  className="px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg transition-all shadow-md font-semibold"
+                  className="px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg transition-all shadow-sm font-bold"
                 >
                   Agregar
                 </button>
               </div>
 
-              <div className="border border-slate-300 rounded-lg max-h-96 overflow-y-auto">
-                <div className="bg-slate-100 px-4 py-2 border-b font-bold text-slate-950">
+              <div className="border border-blue-900/20 rounded-xl overflow-hidden max-h-96 overflow-y-auto">
+                <div className="bg-gradient-to-r from-blue-900 to-blue-950 px-4 py-2.5 font-bold text-white text-sm">
                   Rutas Registradas ({rutas.length})
                 </div>
                 <div className="divide-y">
