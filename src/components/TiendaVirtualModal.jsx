@@ -598,7 +598,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               pricesBadge: pricesButtonBadgeText,
               pricesAnyHidden: pricesSummaryStats.hiddenCount > 0 || pricesSummaryStats.globalHidden,
               visibilityBadge: shareFilterBadgeText,
-              visibilityFiltered: activeExcludedValidCount > 0 || activeEffectiveVisibility.hideZeroPrice || activeEffectiveVisibility.hideDisponibleCodes || customVendorsCount > 0,
+              visibilityFiltered: activeExcludedValidCount > 0 || activeEffectiveVisibility.hideZeroPrice || activeEffectiveVisibility.hideCentPrice || activeEffectiveVisibility.hideDisponibleCodes || customVendorsCount > 0,
               timerBadge: activeTimerBadge,
               timerPendingCount: timerSummaryStats.pendingRequestsCount,
               timerActive: timerSummaryStats.timedVendorsCount > 0 || timerSummaryStats.globalHours > 0,
@@ -612,6 +612,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
           ? {
               excludedIds: activeEffectiveVisibility.excludedIds,
               hideZeroPrice: activeEffectiveVisibility.hideZeroPrice,
+              hideCentPrice: activeEffectiveVisibility.hideCentPrice,
               hideDisponibleCodes: activeEffectiveVisibility.hideDisponibleCodes,
               hidePrices: activeEffectiveVisibility.hidePrices,
               watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
@@ -626,6 +627,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
           ? {
               excludedIds: activeEffectiveVisibility.excludedIds,
               hideZeroPrice: activeEffectiveVisibility.hideZeroPrice,
+              hideCentPrice: activeEffectiveVisibility.hideCentPrice,
               hideDisponibleCodes: activeEffectiveVisibility.hideDisponibleCodes,
               hidePrices: activeEffectiveVisibility.hidePrices,
               watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
@@ -673,6 +675,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         if (activeProfileName) return;
         const nextEx = Array.isArray(msg.excludedIds) ? msg.excludedIds.map((x) => String(x)) : [];
         const nextNz = Boolean(msg.hideZeroPrice);
+        const nextN01 = Boolean(msg.hideCentPrice);
         const nextNd = Boolean(msg.hideDisponibleCodes);
         setVisibilityConfig((prev) => {
           const nextCfg = {
@@ -681,6 +684,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               ...(prev.global || {}),
               excludedIds: nextEx,
               hideZeroPrice: nextNz,
+              hideCentPrice: nextN01,
               hideDisponibleCodes: nextNd,
               hidePrices: Boolean(prev.global?.hidePrices),
               watermarkEnabled: prev.global?.watermarkEnabled !== false,
@@ -849,6 +853,10 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     ? Boolean(visibilityConfig.global?.hideZeroPrice)
     : (editUsesCustomRule ? Boolean(editVendorEntry?.hideZeroPrice) : Boolean(visibilityConfig.global?.hideZeroPrice));
 
+  const editHideCentPrice = isEditingGlobalTarget
+    ? Boolean(visibilityConfig.global?.hideCentPrice)
+    : (editUsesCustomRule ? Boolean(editVendorEntry?.hideCentPrice) : Boolean(visibilityConfig.global?.hideCentPrice));
+
   const editHideDisponibleCodes = isEditingGlobalTarget
     ? Boolean(visibilityConfig.global?.hideDisponibleCodes)
     : (editUsesCustomRule ? Boolean(editVendorEntry?.hideDisponibleCodes) : Boolean(visibilityConfig.global?.hideDisponibleCodes));
@@ -885,9 +893,16 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     );
   }, [catalogLabs, labFilterSearch]);
 
-  const applyDraftVisibilityRule = (nextExcluded, nextHideZero, nextHideDisponible, forceUseCustom = true) => {
+  const applyDraftVisibilityRule = (
+    nextExcluded,
+    nextHideZero,
+    nextHideDisponible,
+    forceUseCustom = true,
+    nextHideCent = editHideCentPrice
+  ) => {
     const cleanEx = Array.from(new Set((nextExcluded || []).map((x) => String(x)).filter(Boolean)));
     const cleanNz = Boolean(nextHideZero);
+    const cleanN01 = Boolean(nextHideCent);
     const cleanNd = Boolean(nextHideDisponible);
     setVisibilityConfig((prev) => {
       if (isEditingGlobalTarget) {
@@ -897,6 +912,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
             ...(prev.global || {}),
             excludedIds: cleanEx,
             hideZeroPrice: cleanNz,
+            hideCentPrice: cleanN01,
             hideDisponibleCodes: cleanNd
           }
         };
@@ -912,6 +928,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
             useCustom: Boolean(forceUseCustom),
             excludedIds: cleanEx,
             hideZeroPrice: cleanNz,
+            hideCentPrice: cleanN01,
             hideDisponibleCodes: cleanNd
           }
         }
@@ -932,6 +949,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
             useCustom: Boolean(enableCustom),
             excludedIds: existing?.excludedIds || prev.global?.excludedIds || [],
             hideZeroPrice: existing?.hideZeroPrice != null ? Boolean(existing.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
+            hideCentPrice: existing?.hideCentPrice != null ? Boolean(existing.hideCentPrice) : Boolean(prev.global?.hideCentPrice),
             hideDisponibleCodes: existing?.hideDisponibleCodes != null ? Boolean(existing.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes)
           }
         }
@@ -1020,6 +1038,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
             useCustom: Boolean(existing.useCustom),
             excludedIds: Array.isArray(existing.excludedIds) ? existing.excludedIds : (prev.global?.excludedIds || []),
             hideZeroPrice: existing.hideZeroPrice != null ? Boolean(existing.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
+            hideCentPrice: existing.hideCentPrice != null ? Boolean(existing.hideCentPrice) : Boolean(prev.global?.hideCentPrice),
             hideDisponibleCodes: existing.hideDisponibleCodes != null ? Boolean(existing.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
             priceMode: shouldShowPrice ? 'show' : 'hide'
           }
@@ -1097,6 +1116,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
           useCustom: Boolean(ex.useCustom),
           excludedIds: Array.isArray(ex.excludedIds) ? ex.excludedIds : (prev.global?.excludedIds || []),
           hideZeroPrice: ex.hideZeroPrice != null ? Boolean(ex.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
+          hideCentPrice: ex.hideCentPrice != null ? Boolean(ex.hideCentPrice) : Boolean(prev.global?.hideCentPrice),
           hideDisponibleCodes: ex.hideDisponibleCodes != null ? Boolean(ex.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
           priceMode: ex.priceMode || 'inherit',
           timerMode: nextTimerMode,
@@ -1151,6 +1171,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
             useCustom: Boolean(existing.useCustom),
             excludedIds: Array.isArray(existing.excludedIds) ? existing.excludedIds : (prev.global?.excludedIds || []),
             hideZeroPrice: existing.hideZeroPrice != null ? Boolean(existing.hideZeroPrice) : Boolean(prev.global?.hideZeroPrice),
+            hideCentPrice: existing.hideCentPrice != null ? Boolean(existing.hideCentPrice) : Boolean(prev.global?.hideCentPrice),
             hideDisponibleCodes: existing.hideDisponibleCodes != null ? Boolean(existing.hideDisponibleCodes) : Boolean(prev.global?.hideDisponibleCodes),
             priceMode: existing.priceMode || 'inherit',
             timerMode: nextTimerMode,
@@ -1309,7 +1330,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
     const next = new Set(editExcludedIds);
     if (next.has(labId)) next.delete(labId);
     else next.add(labId);
-    applyDraftVisibilityRule(Array.from(next), editHideZeroPrice, editHideDisponibleCodes, true);
+    applyDraftVisibilityRule(Array.from(next), editHideZeroPrice, editHideDisponibleCodes, true, editHideCentPrice);
   };
 
   const handleHideInternalLabsQuick = () => {
@@ -1320,7 +1341,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         return nm === 'disponible' || nm === 'especiales' || nm.startsWith('disponible');
       })
       .map((l) => l.id);
-    applyDraftVisibilityRule(internalIds, editHideZeroPrice, editHideDisponibleCodes, true);
+    applyDraftVisibilityRule(internalIds, editHideZeroPrice, editHideDisponibleCodes, true, editHideCentPrice);
   };
 
   const isWatermarkEnabled = visibilityConfig.global?.watermarkEnabled !== false;
@@ -1399,8 +1420,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   const shareFilterBadgeText = useMemo(() => {
     const globalExCount = (visibilityConfig.global?.excludedIds || []).length;
     const globalNz = Boolean(visibilityConfig.global?.hideZeroPrice);
+    const globalN01 = Boolean(visibilityConfig.global?.hideCentPrice);
     const globalNd = Boolean(visibilityConfig.global?.hideDisponibleCodes);
-    if (activeExcludedValidCount > 0 || activeEffectiveVisibility.hideZeroPrice || activeEffectiveVisibility.hideDisponibleCodes) {
+    if (activeExcludedValidCount > 0 || activeEffectiveVisibility.hideZeroPrice || activeEffectiveVisibility.hideCentPrice || activeEffectiveVisibility.hideDisponibleCodes) {
       const parts = [];
       if (activeExcludedValidCount > 0) {
         parts.push(
@@ -1410,12 +1432,13 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         );
       }
       if (activeEffectiveVisibility.hideZeroPrice) parts.push('sin Q0');
+      if (activeEffectiveVisibility.hideCentPrice) parts.push('sin Q0.01');
       if (activeEffectiveVisibility.hideDisponibleCodes) parts.push('sin DISP.');
       if (customVendorsCount > 0 && !activeProfileName) parts.push(`${customVendorsCount} pers.`);
       return parts.join(' · ');
     }
     if (customVendorsCount > 0) return `${customVendorsCount} ${customVendorsCount === 1 ? 'vendedor' : 'vendedores'}`;
-    if (globalExCount > 0 || globalNz || globalNd) return `${globalExCount} ocultos`;
+    if (globalExCount > 0 || globalNz || globalN01 || globalNd) return `${globalExCount} ocultos`;
     return 'Todos';
   }, [visibilityConfig, activeExcludedValidCount, activeIncludedCount, activeEffectiveVisibility, catalogLabs.length, customVendorsCount, activeProfileName]);
 
@@ -1431,6 +1454,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         allLabIds,
         excludedLabIds: activeEffectiveVisibility.excludedIds || [],
         hideZeroPrice: Boolean(activeEffectiveVisibility.hideZeroPrice),
+        hideCentPrice: Boolean(activeEffectiveVisibility.hideCentPrice),
         hideDisponibleCodes: Boolean(activeEffectiveVisibility.hideDisponibleCodes),
         hidePrices: Boolean(activeEffectiveVisibility.hidePrices)
       });
@@ -1653,6 +1677,9 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
             hideZeroPrice: existing.hideZeroPrice != null
               ? Boolean(existing.hideZeroPrice)
               : Boolean(prev.global?.hideZeroPrice),
+            hideCentPrice: existing.hideCentPrice != null
+              ? Boolean(existing.hideCentPrice)
+              : Boolean(prev.global?.hideCentPrice),
             hideDisponibleCodes: existing.hideDisponibleCodes != null
               ? Boolean(existing.hideDisponibleCodes)
               : Boolean(prev.global?.hideDisponibleCodes),
@@ -1695,6 +1722,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
             allLabIds,
             excludedLabIds: activeEffectiveVisibility.excludedIds || [],
             hideZeroPrice: Boolean(activeEffectiveVisibility.hideZeroPrice),
+            hideCentPrice: Boolean(activeEffectiveVisibility.hideCentPrice),
             hideDisponibleCodes: Boolean(activeEffectiveVisibility.hideDisponibleCodes),
             hidePrices: Boolean(activeEffectiveVisibility.hidePrices),
             linkToken: created?.token || ''
@@ -3875,6 +3903,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       Actualmente tiene <strong>{editIncludedCount}</strong> de <strong>{catalogLabs.length}</strong> laboratorios visibles
                       {editExcludedValidCount > 0 ? ` (${editExcludedValidCount} ocultos)` : ' (todos visibles)'}
                       {editHideZeroPrice ? ' · sin productos Q0' : ''}
+                      {editHideCentPrice ? ' · sin productos Q0.01' : ''}
                       {editHideDisponibleCodes ? ' · sin códigos DISPONIBLE' : ''}.
                     </div>
                     <div className="text-[11px] text-slate-500">
@@ -3886,7 +3915,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => applyDraftVisibilityRule([], editHideZeroPrice, editHideDisponibleCodes, true)}
+                        onClick={() => applyDraftVisibilityRule([], editHideZeroPrice, editHideDisponibleCodes, true, editHideCentPrice)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 cursor-pointer"
                       >
                         <CheckSquare size={12} />
@@ -3894,7 +3923,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       </button>
                       <button
                         type="button"
-                        onClick={() => applyDraftVisibilityRule(allLabIds, editHideZeroPrice, editHideDisponibleCodes, true)}
+                        onClick={() => applyDraftVisibilityRule(allLabIds, editHideZeroPrice, editHideDisponibleCodes, true, editHideCentPrice)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer"
                       >
                         <Square size={12} />
@@ -3958,17 +3987,27 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                         <input
                           type="checkbox"
                           checked={editHideZeroPrice}
-                          onChange={(e) => applyDraftVisibilityRule(editExcludedIds, e.target.checked, editHideDisponibleCodes, true)}
+                          onChange={(e) => applyDraftVisibilityRule(editExcludedIds, e.target.checked, editHideDisponibleCodes, true, editHideCentPrice)}
                           className="w-4 h-4 accent-indigo-700 rounded cursor-pointer shrink-0"
                         />
                         <span>Ocultar también productos con precio Q0</span>
+                      </label>
+
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={editHideCentPrice}
+                          onChange={(e) => applyDraftVisibilityRule(editExcludedIds, editHideZeroPrice, editHideDisponibleCodes, true, e.target.checked)}
+                          className="w-4 h-4 accent-indigo-700 rounded cursor-pointer shrink-0"
+                        />
+                        <span>Ocultar también productos con precio Q0.01</span>
                       </label>
 
                       <label className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-xs font-semibold text-amber-950 dark:text-amber-200 cursor-pointer select-none">
                         <input
                           type="checkbox"
                           checked={editHideDisponibleCodes}
-                          onChange={(e) => applyDraftVisibilityRule(editExcludedIds, editHideZeroPrice, e.target.checked, true)}
+                          onChange={(e) => applyDraftVisibilityRule(editExcludedIds, editHideZeroPrice, e.target.checked, true, editHideCentPrice)}
                           className="w-4 h-4 accent-amber-600 rounded cursor-pointer shrink-0"
                         />
                         <span>Ocultar todos los códigos/productos que digan &ldquo;DISPONIBLE&rdquo; (en todos los laboratorios)</span>
@@ -3986,6 +4025,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                       <strong className="text-slate-800 dark:text-slate-200">{editIncludedCount}</strong> de <strong>{catalogLabs.length}</strong> laboratorios visibles
                       {editExcludedValidCount > 0 && ` (${editExcludedValidCount} ${editExcludedValidCount === 1 ? 'oculto' : 'ocultos'})`}
                       {editHideZeroPrice && ' · sin productos Q0'}
+                      {editHideCentPrice && ' · sin productos Q0.01'}
                       {editHideDisponibleCodes && ' · sin códigos DISPONIBLE'}.
                     </div>
                   </>

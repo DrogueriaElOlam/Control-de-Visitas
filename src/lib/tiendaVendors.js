@@ -321,6 +321,7 @@ function normalizeVisibilityConfig(raw) {
       useCustom: Boolean(val.useCustom),
       excludedIds: Array.from(new Set((Array.isArray(val.excludedIds) ? val.excludedIds : []).map((x) => String(x)).filter(Boolean))),
       hideZeroPrice: Boolean(val.hideZeroPrice),
+      hideCentPrice: Boolean(val.hideCentPrice),
       hideDisponibleCodes: Boolean(val.hideDisponibleCodes),
       priceMode: normalizePriceMode(val.priceMode),
       timerMode: normalizeTimerMode(val.timerMode, vHours),
@@ -336,6 +337,7 @@ function normalizeVisibilityConfig(raw) {
     global: {
       excludedIds: Array.from(new Set((Array.isArray(globalRaw.excludedIds) ? globalRaw.excludedIds : []).map((x) => String(x)).filter(Boolean))),
       hideZeroPrice: Boolean(globalRaw.hideZeroPrice),
+      hideCentPrice: Boolean(globalRaw.hideCentPrice),
       hideDisponibleCodes: Boolean(globalRaw.hideDisponibleCodes),
       hidePrices: Boolean(globalRaw.hidePrices),
       watermarkEnabled: globalRaw.watermarkEnabled !== false,
@@ -419,6 +421,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
     return {
       excludedIds: vendorEntry.excludedIds,
       hideZeroPrice: vendorEntry.hideZeroPrice,
+      hideCentPrice: vendorEntry.hideCentPrice,
       hideDisponibleCodes: vendorEntry.hideDisponibleCodes,
       hidePrices,
       priceMode,
@@ -434,6 +437,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
   return {
     excludedIds: normalized.global.excludedIds,
     hideZeroPrice: normalized.global.hideZeroPrice,
+    hideCentPrice: normalized.global.hideCentPrice,
     hideDisponibleCodes: normalized.global.hideDisponibleCodes,
     hidePrices,
     priceMode,
@@ -640,6 +644,7 @@ export function buildPublicCatalogUrl({
   allLabIds = [],
   excludedLabIds = [],
   hideZeroPrice = false,
+  hideCentPrice = false,
   hideDisponibleCodes = false,
   hidePrices = false,
   linkToken = ''
@@ -683,6 +688,10 @@ export function buildPublicCatalogUrl({
 
   if (hideZeroPrice) {
     parts.push('nz=1');
+  }
+
+  if (hideCentPrice) {
+    parts.push('n01=1');
   }
 
   if (hideDisponibleCodes) {

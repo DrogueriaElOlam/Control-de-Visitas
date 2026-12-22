@@ -2306,6 +2306,10 @@
                         <span>Controlar qué ven</span>
                         <span id="adminVisibilityBadge" class="admin-sub-badge">Todos</span>
                     </button>
+                    <button id="btnAdminShowHidden" class="btn btn-sm btn-outline" type="button" style="display:none;background:#fff7ed;color:#9a3412;border-color:#fdba74;" title="Mostrar u ocultar temporalmente en esta vista los laboratorios y productos bloqueados en Controlar qué ven">
+                        <i class="fa fa-eye"></i>
+                        <span id="adminShowHiddenLabel">Ver ocultos</span>
+                    </button>
                     <button id="btnAdminTimer" class="btn btn-sm btn-adm-timer" type="button" title="Configurar temporizador de enlaces por vendedor, quemar enlaces y autorizar tiempo">
                         <i class="fa fa-clock-o"></i>
                         <span>Temporizador</span>
@@ -2702,6 +2706,10 @@
                         <input id="shareHideZeroPrice" type="checkbox">
                         <span>Ocultar también productos con precio Q0</span>
                     </label>
+                    <label class="share-opt-row" for="shareHideCentPrice" style="margin-top:4px;padding-top:6px;border-top:none;">
+                        <input id="shareHideCentPrice" type="checkbox">
+                        <span>Ocultar también productos con precio Q0.01</span>
+                    </label>
                     <label class="share-opt-row" for="shareHideDisponibleCodes" style="margin-top:4px;padding-top:6px;border-top:none;">
                         <input id="shareHideDisponibleCodes" type="checkbox">
                         <span>Ocultar todos los códigos/productos que digan &ldquo;DISPONIBLE&rdquo; en cualquier laboratorio</span>
@@ -2967,6 +2975,7 @@
 
             var state = {
                 isAdmin: false,
+                adminShowHiddenOverride: false,
                 serverMode: false,
                 search: '',
                 category: '',
@@ -3059,6 +3068,7 @@
                 includeSet: null,
                 excludeSet: null,
                 hideZeroPrice: false,
+                hideCentPrice: false,
                 hideDisponibleCodes: false,
                 hidePrices: false,
                 watermarkEnabled: getCachedWatermarkEnabled(),
@@ -3074,9 +3084,21 @@
             var shareSelection = {
                 excludedSet: new Set(),
                 hideZeroPrice: false,
+                hideCentPrice: false,
                 hideDisponibleCodes: false,
                 hidePrices: false
             };
+
+            function isCentPriceItem(itm) {
+                if (!itm) return false;
+                var num = Number(itm.v);
+                if (!isFinite(num) || num <= 0) {
+                    var parsed = parseFloat(String(itm.p || '').replace(/[^\d.]/g, ''));
+                    if (!isFinite(parsed) || parsed <= 0) return false;
+                    num = parsed;
+                }
+                return Math.round(num * 100) === 1;
+            }
 
             function isPriceHidden() {
                 return !!sharedScope.hidePrices;
@@ -3119,6 +3141,7 @@
                     includeSet: null,
                     excludeSet: null,
                     hideZeroPrice: false,
+                    hideCentPrice: false,
                     hideDisponibleCodes: false,
                     hidePrices: false,
                     watermarkEnabled: preservedWm,
@@ -3134,6 +3157,7 @@
                     var inParam = (params.get('in') || params.get('labs') || '').trim();
                     var exParam = (params.get('ex') || params.get('exclude') || '').trim();
                     var nzParam = (params.get('nz') || '').trim();
+                    var n01Param = (params.get('n01') || '').trim();
                     var ndParam = (params.get('nd') || '').trim();
                     var npParam = (params.get('np') || '').trim();
 
@@ -3156,6 +3180,11 @@
                         sharedScope.active = true;
                     }
 
+                    if (n01Param === '1' || n01Param === 'true') {
+                        sharedScope.hideCentPrice = true;
+                        sharedScope.active = true;
+                    }
+
                     if (ndParam === '1' || ndParam === 'true') {
                         sharedScope.hideDisponibleCodes = true;
                         sharedScope.active = true;
@@ -3169,6 +3198,7 @@
             }
 
             function isCategoryAllowedByScope(catId) {
+                if (canUseAdminButton() && state.adminShowHiddenOverride) return true;
                 if (!sharedScope.active) return true;
                 var idStr = String(catId);
                 if (sharedScope.includeSet) return sharedScope.includeSet.has(idStr);
@@ -3178,9 +3208,11 @@
 
             function isItemAllowedByScope(itm) {
                 if (!itm) return false;
+                if (canUseAdminButton() && state.adminShowHiddenOverride) return true;
                 if (!sharedScope.active) return true;
                 if (!isCategoryAllowedByScope(itm.c)) return false;
                 if (sharedScope.hideZeroPrice && (Number(itm.v) || 0) <= 0) return false;
+                if (sharedScope.hideCentPrice && isCentPriceItem(itm)) return false;
                 if (sharedScope.hideDisponibleCodes && isDisponibleCodeItem(itm)) return false;
                 return true;
             }
@@ -3194,10 +3226,11 @@
             function loadShareSelectionPrefs() {
                 shareSelection.excludedSet = new Set();
                 shareSelection.hideZeroPrice = false;
+                shareSelection.hideCentPrice = false;
                 shareSelection.hideDisponibleCodes = false;
                 shareSelection.hidePrices = false;
-                // Si el enlace o la sesión viene restringida por el Admin/Supervisor, respetar estrictamente esa regla
-                if (sharedScope.active || !canUseAdminButton()) {
+                // Si la sesión no es Admin/Supervisor, respetar estrictamente las reglas aplicadas al scope
+                if (!canUseAdminButton()) {
                     if (sharedScope.active) {
                         var allLabs = getSortedLabsList();
                         allLabs.forEach(function (c) {
@@ -3206,9 +3239,24 @@
                             }
                         });
                         shareSelection.hideZeroPrice = !!sharedScope.hideZeroPrice;
+                        shareSelection.hideCentPrice = !!sharedScope.hideCentPrice;
                         shareSelection.hideDisponibleCodes = !!sharedScope.hideDisponibleCodes;
                         shareSelection.hidePrices = !!sharedScope.hidePrices;
                     }
+                    return;
+                }
+                if (sharedScope.active) {
+                    var allLabsAdm = getSortedLabsList();
+                    allLabsAdm.forEach(function (c) {
+                        var idS = String(c.i);
+                        if ((sharedScope.includeSet && !sharedScope.includeSet.has(idS)) || (sharedScope.excludeSet && sharedScope.excludeSet.has(idS))) {
+                            shareSelection.excludedSet.add(idS);
+                        }
+                    });
+                    shareSelection.hideZeroPrice = !!sharedScope.hideZeroPrice;
+                    shareSelection.hideCentPrice = !!sharedScope.hideCentPrice;
+                    shareSelection.hideDisponibleCodes = !!sharedScope.hideDisponibleCodes;
+                    shareSelection.hidePrices = !!sharedScope.hidePrices;
                     return;
                 }
                 try {
@@ -3223,16 +3271,18 @@
                         });
                     }
                     shareSelection.hideZeroPrice = Boolean(parsed && parsed.hideZeroPrice);
+                    shareSelection.hideCentPrice = Boolean(parsed && parsed.hideCentPrice);
                     shareSelection.hideDisponibleCodes = Boolean(parsed && parsed.hideDisponibleCodes);
                     shareSelection.hidePrices = Boolean(parsed && parsed.hidePrices);
                 } catch (e) {}
             }
 
             function persistShareSelectionPrefs() {
-                if (sharedScope.active) return;
+                if (!canUseAdminButton() && sharedScope.active) return;
                 var payload = {
                     excludedIds: Array.from(shareSelection.excludedSet),
                     hideZeroPrice: !!shareSelection.hideZeroPrice,
+                    hideCentPrice: !!shareSelection.hideCentPrice,
                     hideDisponibleCodes: !!shareSelection.hideDisponibleCodes,
                     hidePrices: !!shareSelection.hidePrices
                 };
@@ -3245,6 +3295,7 @@
                             type: 'OLAM_CATALOG_SHARE_PREFS_CHANGED',
                             excludedIds: payload.excludedIds,
                             hideZeroPrice: payload.hideZeroPrice,
+                            hideCentPrice: payload.hideCentPrice,
                             hideDisponibleCodes: payload.hideDisponibleCodes,
                             hidePrices: payload.hidePrices
                         }, window.location.origin);
@@ -3879,17 +3930,22 @@
             }
 
             function populateCategorySelects() {
-                var counts = {};
+                var visibleCounts = {};
                 (data.itm || []).forEach(function (it) {
+                    if (!isItemAllowedByScope(it)) return;
                     var cid = String(it.c);
-                    counts[cid] = (counts[cid] || 0) + 1;
+                    visibleCounts[cid] = (visibleCounts[cid] || 0) + 1;
                 });
 
+                var filtersEnforced = !!(sharedScope.active && !(canUseAdminButton() && state.adminShowHiddenOverride));
                 var sortedCtgs = (data.ctg || []).slice().sort(function (a, b) {
                     return collator.compare(a.n, b.n);
                 });
                 var visibleCtgs = sortedCtgs.filter(function (c) {
-                    return isCategoryAllowedByScope(c.i);
+                    if (!isCategoryAllowedByScope(c.i)) return false;
+                    // Eliminar también del listado "Todos los laboratorios" cualquier laboratorio bloqueado o que quedó con 0 productos visibles
+                    if (filtersEnforced && !(visibleCounts[String(c.i)] > 0)) return false;
+                    return true;
                 });
 
                 var sel = $('catSelect');
@@ -3905,9 +3961,12 @@
                 var editSel = $('fCategoria');
                 editSel.innerHTML = '';
 
+                var visibleCatIdSet = new Set();
                 visibleCtgs.forEach(function (c) {
+                    var idStr = String(c.i);
+                    visibleCatIdSet.add(idStr);
                     var opt = document.createElement('option');
-                    opt.value = String(c.i);
+                    opt.value = idStr;
                     opt.textContent = c.n;
                     sel.appendChild(opt);
                 });
@@ -3922,7 +3981,7 @@
                 if (visibleCtgs.length === 1) {
                     state.category = String(visibleCtgs[0].i);
                     sel.value = state.category;
-                } else if (prevVal && isCategoryAllowedByScope(prevVal)) {
+                } else if (prevVal && visibleCatIdSet.has(String(prevVal))) {
                     sel.value = prevVal;
                 } else {
                     state.category = '';
@@ -4036,7 +4095,8 @@
             function renderCatalog() {
                 var grid = $('productGrid');
                 var items = getFilteredSortedItems();
-                var total = sharedScope.active
+                var filtersEnforced = !!(sharedScope.active && !(canUseAdminButton() && state.adminShowHiddenOverride));
+                var total = filtersEnforced
                     ? (data.itm || []).filter(isItemAllowedByScope).length
                     : (data.itm || []).length;
                 var token = ++state.renderToken;
@@ -5702,6 +5762,30 @@
                     }
                     copyLbl.textContent = stats.copyLinkLabel || (isCopied ? 'Copiado' : 'Copiar mi link');
                 }
+
+                var showHiddenBtn = $('btnAdminShowHidden');
+                var showHiddenLbl = $('adminShowHiddenLabel');
+                if (showHiddenBtn && showHiddenLbl) {
+                    var hasAnyRule = !!(sharedScope && sharedScope.active && (
+                        (sharedScope.excludeSet && sharedScope.excludeSet.size > 0) ||
+                        (sharedScope.includeSet && sharedScope.includeSet.size > 0) ||
+                        sharedScope.hideZeroPrice ||
+                        sharedScope.hideCentPrice ||
+                        sharedScope.hideDisponibleCodes
+                    ));
+                    showHiddenBtn.style.display = hasAnyRule ? 'inline-flex' : 'none';
+                    if (state.adminShowHiddenOverride) {
+                        showHiddenBtn.style.background = '#fef08a';
+                        showHiddenBtn.style.color = '#713f12';
+                        showHiddenBtn.style.borderColor = '#eab308';
+                        showHiddenLbl.textContent = 'Viendo ocultos (aplicar filtro)';
+                    } else {
+                        showHiddenBtn.style.background = '#fff7ed';
+                        showHiddenBtn.style.color = '#9a3412';
+                        showHiddenBtn.style.borderColor = '#fdba74';
+                        showHiddenLbl.textContent = 'Ver ocultos';
+                    }
+                }
             }
 
             function syncAdminButtonVisibility() {
@@ -5994,6 +6078,9 @@
                 if (shareSelection.hideZeroPrice) {
                     parts.push('nz=1');
                 }
+                if (shareSelection.hideCentPrice) {
+                    parts.push('n01=1');
+                }
                 if (shareSelection.hideDisponibleCodes) {
                     parts.push('nd=1');
                 }
@@ -6050,14 +6137,14 @@
 
             function canEditShareLabFilter() {
                 // Solo Administrador y Supervisor (dentro de la app Droguería El Olam) pueden seleccionar qué laboratorios se comparten
-                return canUseAdminButton() && !sharedScope.active;
+                return canUseAdminButton();
             }
 
-            function applyEnforcedVisibility(excludedIds, hideZeroPrice, hideDisponibleCodes, hidePrices, watermarkEnabled, watermarkOpacity, batchMaxLinesVal) {
+            function applyEnforcedVisibility(excludedIds, hideZeroPrice, hideCentPrice, hideDisponibleCodes, hidePrices, watermarkEnabled, watermarkOpacity, batchMaxLinesVal) {
                 var cleanEx = Array.isArray(excludedIds)
                     ? excludedIds.map(function (id) { return String(id).trim(); }).filter(Boolean)
                     : [];
-                var hasFilter = cleanEx.length > 0 || !!hideZeroPrice || !!hideDisponibleCodes || !!hidePrices;
+                var hasFilter = cleanEx.length > 0 || !!hideZeroPrice || !!hideCentPrice || !!hideDisponibleCodes || !!hidePrices;
                 var nextWm = (typeof watermarkEnabled === 'boolean') ? watermarkEnabled : isWatermarkEnabled();
                 var nextWmOp = (watermarkOpacity != null) ? normalizeWatermarkOpacity(watermarkOpacity) : getWatermarkOpacity();
                 var nextBatchMax = (batchMaxLinesVal != null)
@@ -6072,6 +6159,7 @@
                     includeSet: null,
                     excludeSet: cleanEx.length > 0 ? new Set(cleanEx) : null,
                     hideZeroPrice: !!hideZeroPrice,
+                    hideCentPrice: !!hideCentPrice,
                     hideDisponibleCodes: !!hideDisponibleCodes,
                     hidePrices: !!hidePrices,
                     watermarkEnabled: nextWm,
@@ -6080,14 +6168,21 @@
                 };
                 shareSelection.excludedSet = new Set(cleanEx);
                 shareSelection.hideZeroPrice = !!hideZeroPrice;
+                shareSelection.hideCentPrice = !!hideCentPrice;
                 shareSelection.hideDisponibleCodes = !!hideDisponibleCodes;
                 shareSelection.hidePrices = !!hidePrices;
 
                 syncSortOptionsForPriceVisibility();
                 populateCategorySelects();
                 renderCatalog();
+                syncAdminBarToolbarState();
                 if ($('modDetail') && $('modDetail').classList.contains('open') && currentDetailKey) {
-                    openProductDetail(currentDetailKey);
+                    var detItem = findItemByKey(currentDetailKey);
+                    if (!detItem || !isItemAllowedByScope(detItem.item)) {
+                        closeModal('modDetail');
+                    } else {
+                        openProductDetail(currentDetailKey);
+                    }
                 }
                 if ($('modCart') && $('modCart').classList.contains('open')) {
                     renderCartModal();
@@ -6619,7 +6714,7 @@
 
                         verifyAndEnforcePublicLinkTimer(false);
 
-                        var globalRule = (cfg.global && typeof cfg.global === 'object') ? cfg.global : { excludedIds: [], hideZeroPrice: false, hideDisponibleCodes: false, hidePrices: false };
+                        var globalRule = (cfg.global && typeof cfg.global === 'object') ? cfg.global : { excludedIds: [], hideZeroPrice: false, hideCentPrice: false, hideDisponibleCodes: false, hidePrices: false };
                         var perVendorMap = (cfg.perVendor && typeof cfg.perVendor === 'object') ? cfg.perVendor : {};
                         var vendorEntry = null;
                         if (rawTmId) {
@@ -6639,10 +6734,11 @@
 
                         var cloudEx = Array.isArray(rule.excludedIds) ? rule.excludedIds.map(function (x) { return String(x).trim(); }).filter(Boolean) : [];
                         var cloudNz = !!rule.hideZeroPrice;
+                        var cloudN01 = !!rule.hideCentPrice;
                         var cloudNd = !!rule.hideDisponibleCodes;
 
-                        // Respetar siempre la regla más reciente de precios configurada por Admin/Supervisor en Supabase,
-                        // incluso si un enlace previo incluía &np=1
+                        // Respetar siempre la regla más reciente configurada por Admin/Supervisor en Supabase,
+                        // incluso si un enlace previo traía parámetros antiguos
                         var nextHidePrices = cloudHidePrices;
 
                         var nextWm = (cfg && cfg.global && cfg.global.watermarkEnabled === false) ? false : true;
@@ -6657,19 +6753,33 @@
                         sharedScope.watermarkEnabled = nextWm;
                         sharedScope.watermarkOpacity = nextWmOp;
 
-                        if (cloudEx.length > 0) {
-                            if (sharedScope.includeSet) {
-                                cloudEx.forEach(function (id) { sharedScope.includeSet.delete(id); });
-                            } else {
-                                if (!sharedScope.excludeSet) sharedScope.excludeSet = new Set();
-                                cloudEx.forEach(function (id) { sharedScope.excludeSet.add(id); });
+                        var hasUrlInParam = !!(params.get('in') || params.get('labs'));
+                        if (hasUrlInParam && sharedScope.includeSet) {
+                            cloudEx.forEach(function (id) {
+                                if (sharedScope.includeSet.delete(id)) changed = true;
+                            });
+                        } else {
+                            var prevExJoined = sharedScope.excludeSet ? Array.from(sharedScope.excludeSet).sort().join(',') : '';
+                            var nextExSet = cloudEx.length > 0 ? new Set(cloudEx) : null;
+                            var nextExJoined = nextExSet ? Array.from(nextExSet).sort().join(',') : '';
+                            if (prevExJoined !== nextExJoined) {
+                                sharedScope.excludeSet = nextExSet;
+                                changed = true;
                             }
-                            changed = true;
                         }
-                        if (cloudNz && !sharedScope.hideZeroPrice) { sharedScope.hideZeroPrice = true; changed = true; }
-                        if (cloudNd && !sharedScope.hideDisponibleCodes) { sharedScope.hideDisponibleCodes = true; changed = true; }
 
-                        sharedScope.active = !!(sharedScope.includeSet || (sharedScope.excludeSet && sharedScope.excludeSet.size > 0) || sharedScope.hideZeroPrice || sharedScope.hideDisponibleCodes || sharedScope.hidePrices);
+                        var hasNzParam = params.get('nz') === '1' || params.get('nz') === 'true';
+                        var hasN01Param = params.get('n01') === '1' || params.get('n01') === 'true';
+                        var hasNdParam = params.get('nd') === '1' || params.get('nd') === 'true';
+                        var targetNz = cloudNz || hasNzParam;
+                        var targetN01 = cloudN01 || hasN01Param;
+                        var targetNd = cloudNd || hasNdParam;
+
+                        if (sharedScope.hideZeroPrice !== targetNz) { sharedScope.hideZeroPrice = targetNz; changed = true; }
+                        if (sharedScope.hideCentPrice !== targetN01) { sharedScope.hideCentPrice = targetN01; changed = true; }
+                        if (sharedScope.hideDisponibleCodes !== targetNd) { sharedScope.hideDisponibleCodes = targetNd; changed = true; }
+
+                        sharedScope.active = !!(sharedScope.includeSet || (sharedScope.excludeSet && sharedScope.excludeSet.size > 0) || sharedScope.hideZeroPrice || sharedScope.hideCentPrice || sharedScope.hideDisponibleCodes || sharedScope.hidePrices);
 
                         if (!changed) {
                             if (wmOpChanged && nextWm) redrawAllWatermarkCanvases();
@@ -6732,6 +6842,10 @@
                 if (hideZeroEl) {
                     hideZeroEl.checked = !!shareSelection.hideZeroPrice;
                 }
+                var hideCentEl = $('shareHideCentPrice');
+                if (hideCentEl) {
+                    hideCentEl.checked = !!shareSelection.hideCentPrice;
+                }
                 var hideDispEl = $('shareHideDisponibleCodes');
                 if (hideDispEl) {
                     hideDispEl.checked = !!shareSelection.hideDisponibleCodes;
@@ -6774,6 +6888,7 @@
 
                 var extraTags = [];
                 if (shareSelection.hideZeroPrice) extraTags.push('sin Q0');
+                if (shareSelection.hideCentPrice) extraTags.push('sin Q0.01');
                 if (shareSelection.hideDisponibleCodes) extraTags.push('sin DISPONIBLE');
                 if (shareSelection.hidePrices) extraTags.push('sin precios');
                 var extraBadgeSuffix = extraTags.length ? (' + ' + extraTags.join(' + ')) : '';
@@ -7682,6 +7797,7 @@
                         applyEnforcedVisibility(
                             msg.enforcedVisibility.excludedIds || [],
                             Boolean(msg.enforcedVisibility.hideZeroPrice),
+                            Boolean(msg.enforcedVisibility.hideCentPrice),
                             Boolean(msg.enforcedVisibility.hideDisponibleCodes),
                             Boolean(msg.enforcedVisibility.hidePrices),
                             incomingWmAuth !== null ? incomingWmAuth : undefined,
@@ -7689,38 +7805,27 @@
                             incomingBatchMax !== null ? incomingBatchMax : undefined
                         );
                     } else if (hostAuthContext.allowAdmin && msg.shareFilterPrefs) {
-                        // Para Admin/Supervisor: mantener su vista administrativa completa pero sincronizar la preferencia del enlace a compartir
-                        shareSelection.excludedSet = new Set(
-                            Array.isArray(msg.shareFilterPrefs.excludedIds)
-                                ? msg.shareFilterPrefs.excludedIds.map(function (id) { return String(id); })
-                                : []
+                        // Para Admin/Supervisor: aplicar también en el selector "Todos los laboratorios" y grilla los laboratorios bloqueados y filtros de códigos/precios Q0/Q0.01 (conservando visibilidad de precios para edición administrativa)
+                        applyEnforcedVisibility(
+                            msg.shareFilterPrefs.excludedIds || [],
+                            Boolean(msg.shareFilterPrefs.hideZeroPrice),
+                            Boolean(msg.shareFilterPrefs.hideCentPrice),
+                            Boolean(msg.shareFilterPrefs.hideDisponibleCodes),
+                            false,
+                            incomingWmAuth !== null ? incomingWmAuth : undefined,
+                            incomingWmOp !== null ? incomingWmOp : undefined,
+                            incomingBatchMax !== null ? incomingBatchMax : undefined
                         );
-                        shareSelection.hideZeroPrice = Boolean(msg.shareFilterPrefs.hideZeroPrice);
-                        shareSelection.hideDisponibleCodes = Boolean(msg.shareFilterPrefs.hideDisponibleCodes);
                         shareSelection.hidePrices = Boolean(msg.shareFilterPrefs.hidePrices);
                         try {
                             localStorage.setItem(STORAGE_SHARE_LABS_PREF, JSON.stringify({
                                 excludedIds: Array.from(shareSelection.excludedSet),
                                 hideZeroPrice: shareSelection.hideZeroPrice,
+                                hideCentPrice: shareSelection.hideCentPrice,
                                 hideDisponibleCodes: shareSelection.hideDisponibleCodes,
                                 hidePrices: shareSelection.hidePrices
                             }));
                         } catch (eShareCache) {}
-                        if ($('modShare') && $('modShare').classList.contains('open')) {
-                            renderShareLabsList();
-                            updateShareModalLink();
-                        }
-                        if (wmAuthChanged) {
-                            renderCatalog();
-                            if ($('modDetail') && $('modDetail').classList.contains('open') && currentDetailKey) {
-                                openProductDetail(currentDetailKey);
-                            }
-                            if ($('modCart') && $('modCart').classList.contains('open')) {
-                                renderCartModal();
-                            }
-                        } else if (wmOpChanged && isWatermarkEnabled()) {
-                            redrawAllWatermarkCanvases();
-                        }
                     } else if (wmAuthChanged) {
                         renderCatalog();
                         if ($('modDetail') && $('modDetail').classList.contains('open') && currentDetailKey) {
@@ -8096,6 +8201,30 @@
                         shareSelection.hideZeroPrice = !!this.checked;
                         persistShareSelectionPrefs();
                         updateShareModalLink();
+                    });
+                }
+
+                if ($('shareHideCentPrice')) {
+                    $('shareHideCentPrice').addEventListener('change', function () {
+                        shareSelection.hideCentPrice = !!this.checked;
+                        persistShareSelectionPrefs();
+                        updateShareModalLink();
+                    });
+                }
+
+                if ($('btnAdminShowHidden')) {
+                    $('btnAdminShowHidden').addEventListener('click', function () {
+                        if (!canUseAdminButton()) return;
+                        state.adminShowHiddenOverride = !state.adminShowHiddenOverride;
+                        syncAdminBarToolbarState();
+                        populateCategorySelects();
+                        renderCatalog();
+                        showToast(
+                            state.adminShowHiddenOverride
+                                ? 'Mostrando temporalmente también laboratorios y productos ocultos.'
+                                : 'Filtros de visibilidad aplicados nuevamente en el catálogo.',
+                            'success'
+                        );
                     });
                 }
 
