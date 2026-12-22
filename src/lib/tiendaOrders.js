@@ -328,3 +328,200 @@ export function exportTiendaOrdersToExcel(orders = []) {
   XLSX.writeFile(wb, fileName);
   return fileName;
 }
+
+// ============================================================================
+// UTILIDADES DE COPIADO POR LOTES PARA MINEGOCIO (SIN PÉRDIDA DE LÍNEAS)
+// ============================================================================
+
+export const DEFAULT_MINEGOCIO_MAX_LINES = 85;
+const MINEGOCIO_OVERHEAD_LINES = 4; // "Nombre: ..." + línea vacía + línea vacía + "Total estimado: Q..."
+
+export function clampBatchMaxLines(val) {
+  const num = parseInt(val, 10);
+  if (!Number.isFinite(num) || isNaN(num)) return DEFAULT_MINEGOCIO_MAX_LINES;
+  return Math.max(10, Math.min(300, num));
+}
+
+export function cleanForMiNegocioText(value) {
+  return String(value || '')
+    .replace(/\*+/g, ' ')
+    .replace(/->/g, ' ')
+    .replace(/:/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function formatMiNegocioItemLine(item) {
+  const qty = item?.qty ?? item?.q ?? 0;
+  const desc = cleanForMiNegocioText(item?.rawDesc || item?.name || item?.d || '');
+  const code = String(item?.code ?? item?.k ?? '').replace(/\*+/g, '').trim();
+  return `*${qty} -> ${desc} :${code}`;
+}
+
+export function computeItemsSubtotal(items = []) {
+  return Math.round(
+    (items || []).reduce((acc, it) => {
+      const sub = Number(it?.subtotal);
+      if (Number.isFinite(sub) && sub > 0) return acc + sub;
+      const qty = parseFloat(it?.qty ?? it?.q ?? 0) || 0;
+      const unitPrice = parseFloat(it?.unitPrice ?? it?.v ?? 0) || 0;
+      return acc + qty * unitPrice;
+    }, 0) * 100
+  ) / 100;
+}
+
+export function buildMiNegocioOrderText({
+  clientName = '',
+  items = [],
+  totalAmount = null,
+  batchTag = ''
+} = {}) {
+  const safeClient = cleanForMiNegocioText(clientName) || 'Cliente';
+  const headerName = batchTag ? `${safeClient} ${batchTag}` : safeClient;
+  const itemLines = (items || []).map(formatMiNegocioItemLine);
+  const resolvedTotal = totalAmount !== null && totalAmount !== undefined && Number.isFinite(Number(totalAmount))
+    ? Number(totalAmount)
+    : computeItemsSubtotal(items);
+  return `Nombre: ${headerName}\n\n${itemLines.join('\n')}\n\nTotal estimado: Q${resolvedTotal.toFixed(2)}`;
+}
+
+export function splitRawOrderTextIntoBatches(
+  rawText,
+  maxLines = DEFAULT_MINEGOCIO_MAX_LINES,
+  { includeBatchTagInName = false } = {}
+) {
+  const safeMaxLines = clampBatchMaxLines(maxLines);
+  const maxItemsPerBatch = Math.max(1, safeMaxLines - MINEGOCIO_OVERHEAD_LINES);
+  const allLines = String(rawText || '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n');
+
+  let clientName = 'Cliente';
+  let originalTotalLine = '';
+  const productLines = [];
+
+  allLines.forEach((rawLine) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
+    if (/^nombre\s*:/i.test(trimmed)) {
+      const extracted = trimmed.replace(/^nombre\s*:\s*/i, '').trim();
+      if (extracted) clientName = cleanForMiNegocioText(extracted);
+      return;
+    }
+    if (/^total estimado\s*:/i.test(trimmed) || /^solicito cotizaci[oó]n/i.test(trimmed)) {
+      originalTotalLine = trimmed;
+      return;
+    }
+    productLines.push(trimmed);
+  });
+
+  if (productLines.length === 0) {
+    return {
+      clientName,
+      originalTotalLine,
+      maxLines: safeMaxLines,
+      maxItemsPerBatch,
+      totalItems: 0,
+      totalLines: 0,
+      batches: []
+    };
+  }
+
+  const totalBatches = Math.ceil(productLines.length / maxItemsPerBatch);
+  const batches = [];
+
+  for (let i = 0; i < totalBatches; i++) {
+    const startIdx = i * maxItemsPerBatch;
+    const slice = productLines.slice(startIdx, startIdx + maxItemsPerBatch);
+    const batchNumber = i + 1;
+    const batchTag = includeBatchTagInName && totalBatches > 1 ? `(Lote ${batchNumber}/${totalBatches})` : '';
+    const safeClient = cleanForMiNegocioText(clientName) || 'Cliente';
+    const headerLine = `Nombre: ${batchTag ? `${safeClient} ${batchTag}` : safeClient}`;
+    const footerLine = totalBatches === 1 && originalTotalLine
+      ? originalTotalLine
+      : `Total estimado: Lote ${batchNumber}/${totalBatches} (${slice.length} productos)`;
+    const text = `${headerLine}\n\n${slice.join('\n')}\n\n${footerLine}`;
+
+    batches.push({
+      batchIndex: batchNumber,
+      totalBatches,
+      startItemNumber: startIdx + 1,
+      endItemNumber: startIdx + slice.length,
+      itemsCount: slice.length,
+      unitsCount: slice.length,
+      subtotal: null,
+      lineCount: text.split('\n').length,
+      text
+    });
+  }
+
+  return {
+    clientName,
+    originalTotalLine,
+    maxLines: safeMaxLines,
+    maxItemsPerBatch,
+    totalItems: productLines.length,
+    totalLines: productLines.length + MINEGOCIO_OVERHEAD_LINES,
+    batches
+  };
+}
+
+export function splitOrderIntoMiNegocioBatches(
+  order,
+  maxLines = DEFAULT_MINEGOCIO_MAX_LINES,
+  { includeBatchTagInName = false } = {}
+) {
+  const safeMaxLines = clampBatchMaxLines(maxLines);
+  const maxItemsPerBatch = Math.max(1, safeMaxLines - MINEGOCIO_OVERHEAD_LINES);
+  const items = Array.isArray(order?.items) ? order.items : [];
+
+  if (items.length === 0 && order?.whatsappText) {
+    return splitRawOrderTextIntoBatches(order.whatsappText, safeMaxLines, { includeBatchTagInName });
+  }
+
+  const totalItems = items.length;
+  const totalLines = totalItems + MINEGOCIO_OVERHEAD_LINES;
+  const totalBatches = Math.max(1, Math.ceil(totalItems / maxItemsPerBatch));
+  const batches = [];
+
+  for (let i = 0; i < totalBatches; i++) {
+    const startIdx = i * maxItemsPerBatch;
+    const slice = items.slice(startIdx, startIdx + maxItemsPerBatch);
+    const batchNumber = i + 1;
+    const batchTag = includeBatchTagInName && totalBatches > 1 ? `(Lote ${batchNumber}/${totalBatches})` : '';
+    const batchSubtotal = totalBatches === 1 && order?.totalAmount !== undefined
+      ? Number(order.totalAmount) || 0
+      : computeItemsSubtotal(slice);
+    const unitsCount = Math.round(
+      slice.reduce((acc, it) => acc + (parseFloat(it?.qty ?? it?.q ?? 0) || 0), 0) * 100
+    ) / 100;
+
+    const text = buildMiNegocioOrderText({
+      clientName: order?.clientName || 'Cliente',
+      items: slice,
+      totalAmount: batchSubtotal,
+      batchTag
+    });
+
+    batches.push({
+      batchIndex: batchNumber,
+      totalBatches,
+      startItemNumber: startIdx + 1,
+      endItemNumber: startIdx + slice.length,
+      itemsCount: slice.length,
+      unitsCount,
+      subtotal: batchSubtotal,
+      lineCount: text.split('\n').length,
+      text
+    });
+  }
+
+  return {
+    clientName: cleanForMiNegocioText(order?.clientName || 'Cliente'),
+    maxLines: safeMaxLines,
+    maxItemsPerBatch,
+    totalItems,
+    totalLines,
+    batches
+  };
+}

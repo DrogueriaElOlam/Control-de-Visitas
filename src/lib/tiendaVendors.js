@@ -14,6 +14,13 @@ const CLOUD_TELEMARKETING_DATE_KEY = '2099-12-20';
 const CLOUD_TELEMARKETING_VENDOR_KEY = 'TIENDA_TELEMARKETING_VAULT';
 export const CLOUD_SHARE_LINKS_DATE_KEY = '2099-12-17';
 export const CLOUD_SHARE_LINKS_VENDOR_KEY = 'TIENDA_SHARE_LINK';
+export const DEFAULT_TIENDA_BATCH_MAX_LINES = 85;
+
+export function normalizeBatchMaxLines(val) {
+  const num = Math.floor(Number(val));
+  if (!Number.isFinite(num) || num <= 0) return DEFAULT_TIENDA_BATCH_MAX_LINES;
+  return Math.max(10, Math.min(300, num));
+}
 
 /**
  * Regla estricta de acceso al botón "Administrar" de la Tienda Virtual:
@@ -333,6 +340,7 @@ function normalizeVisibilityConfig(raw) {
       hidePrices: Boolean(globalRaw.hidePrices),
       watermarkEnabled: globalRaw.watermarkEnabled !== false,
       watermarkOpacity: normalizeWatermarkOpacity(globalRaw.watermarkOpacity),
+      batchMaxLines: normalizeBatchMaxLines(globalRaw.batchMaxLines),
       timerMode: gTimerMode,
       timerHours: gTimerMode === 'hours' ? gHours : 0
     },
@@ -390,6 +398,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
 
   const watermarkEnabled = normalized.global.watermarkEnabled !== false;
   const watermarkOpacity = normalizeWatermarkOpacity(normalized.global.watermarkOpacity);
+  const batchMaxLines = normalizeBatchMaxLines(normalized.global.batchMaxLines);
 
   // Regla de temporizador por defecto: Telemarketing hereda 'unlimited' salvo configuración explícita para mantener sus links fijos
   const rawTimerMode = vendorEntry ? normalizeTimerMode(vendorEntry.timerMode, vendorEntry.timerHours) : 'inherit';
@@ -415,6 +424,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
       priceMode,
       watermarkEnabled,
       watermarkOpacity,
+      batchMaxLines,
       timerMode,
       timerHours,
       rawTimerMode,
@@ -429,6 +439,7 @@ export function resolveVisibilityForVendor(config, vendorNameOrTarget = '') {
     priceMode,
     watermarkEnabled,
     watermarkOpacity,
+    batchMaxLines,
     timerMode,
     timerHours,
     rawTimerMode,

@@ -37,7 +37,11 @@ import {
   Plus,
   Minus,
   CheckSquare,
-  Square
+  Square,
+  Layers,
+  Scissors,
+  AlertTriangle,
+  RotateCcw
 } from 'lucide-react';
 import { DEFAULT_VENDORS, normalizeVendorName } from '../lib/db';
 import {
@@ -79,8 +83,16 @@ import {
   updateTiendaOrderStatus,
   deleteTiendaOrder,
   computeTiendaOrdersStats,
-  exportTiendaOrdersToExcel
+  exportTiendaOrdersToExcel,
+  DEFAULT_MINEGOCIO_MAX_LINES,
+  clampBatchMaxLines,
+  splitOrderIntoMiNegocioBatches,
+  splitRawOrderTextIntoBatches,
+  cleanForMiNegocioText
 } from '../lib/tiendaOrders';
+
+const STORAGE_BATCH_LIMIT_KEY = 'olam_tienda_minegocio_max_lines_v1';
+const STORAGE_COPIED_BATCHES_KEY = 'olam_tienda_copied_batches_v1';
 
 export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendors = [] }) {
   const canAdmin = canAccessCatalogAdmin(currentUser);
@@ -184,6 +196,138 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
   const [orderDateFilter, setOrderDateFilter] = useState(() => savedTiendaUi.orderDateFilter || '');
   const [orderSearch, setOrderSearch] = useState(() => savedTiendaUi.orderSearch || '');
   const [expandedOrderId, setExpandedOrderId] = useState(null);
+
+  // Copiado por lotes para compatibilidad con límite de líneas de MiNegocio (~90 líneas)
+  const [batchMaxLines, setBatchMaxLines] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_BATCH_LIMIT_KEY);
+      return saved ? clampBatchMaxLines(saved) : DEFAULT_MINEGOCIO_MAX_LINES;
+    } catch (_) {
+      return DEFAULT_MINEGOCIO_MAX_LINES;
+    }
+  });
+  const [includeBatchTagInName, setIncludeBatchTagInName] = useState(false);
+  const [copiedBatchesMap, setCopiedBatchesMap] = useState(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_COPIED_BATCHES_KEY) || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (_) {
+      return {};
+    }
+  });
+  const [showRawBatchModal, setShowRawBatchModal] = useState(false);
+  const [rawPasteOrderText, setRawPasteOrderText] = useState('');
+
+  const batchCloudSaveTimerRef = useRef(null);
+
+  const updateBatchMaxLines = (val) => {
+    const safe = clampBatchMaxLines(val);
+    setBatchMaxLines(safe);
+    try {
+      localStorage.setItem(STORAGE_BATCH_LIMIT_KEY, String(safe));
+    } catch (_) {}
+
+    if (canAdmin) {
+      setVisibilityConfig((prev) => {
+        const nextCfg = {
+          ...prev,
+          global: {
+            ...(prev.global || {}),
+            batchMaxLines: safe
+          }
+        };
+        latestVisibilityRef.current = nextCfg;
+        return nextCfg;
+      });
+      if (batchCloudSaveTimerRef.current) {
+        clearTimeout(batchCloudSaveTimerRef.current);
+      }
+      batchCloudSaveTimerRef.current = setTimeout(() => {
+        const cfgToSave = {
+          ...(latestVisibilityRef.current || {}),
+          global: {
+            ...((latestVisibilityRef.current && latestVisibilityRef.current.global) || {}),
+            batchMaxLines: safe
+          }
+        };
+        latestVisibilityRef.current = cfgToSave;
+        saveVisibilityConfigToCloud(cfgToSave)
+          .then((savedCfg) => {
+            latestVisibilityRef.current = savedCfg;
+            setVisibilityConfig(savedCfg);
+            setStatusMsg(`Límite de ${safe} líneas/lote sincronizado en la nube (WhatsApp de clientes y MiNegocio).`);
+            setTimeout(() => setStatusMsg((curr) => (curr.includes('líneas/lote') ? '' : curr)), 4000);
+          })
+          .catch(() => {});
+      }, 380);
+    }
+  };
+
+  const copyTextReliable = async (text) => {
+    const content = String(text || '');
+    if (!content) return false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(content);
+        return true;
+      }
+    } catch (_) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = content;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (_) {
+      return false;
+    }
+  };
+
+  const makeBatchStorageKey = (scopeId, limitVal, batchNum) => `${scopeId}::lim${limitVal}::b${batchNum}`;
+
+  const markBatchAsCopied = (scopeId, limitVal, batchNum) => {
+    const key = makeBatchStorageKey(scopeId, limitVal, batchNum);
+    const timeLabel = new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
+    setCopiedBatchesMap((prev) => {
+      const next = { ...prev, [key]: { copiedAt: Date.now(), timeLabel } };
+      try {
+        // Conservar los últimos 250 registros para no llenar localStorage
+        const entries = Object.entries(next);
+        if (entries.length > 250) {
+          entries.sort((a, b) => (a[1]?.copiedAt || 0) - (b[1]?.copiedAt || 0));
+          const trimmed = Object.fromEntries(entries.slice(entries.length - 250));
+          localStorage.setItem(STORAGE_COPIED_BATCHES_KEY, JSON.stringify(trimmed));
+          return trimmed;
+        }
+        localStorage.setItem(STORAGE_COPIED_BATCHES_KEY, JSON.stringify(next));
+      } catch (_) {}
+      return next;
+    });
+  };
+
+  const clearCopiedBatchesForScope = (scopeId) => {
+    const prefix = `${scopeId}::`;
+    setCopiedBatchesMap((prev) => {
+      const next = {};
+      Object.entries(prev).forEach(([k, v]) => {
+        if (!k.startsWith(prefix)) next[k] = v;
+      });
+      try {
+        localStorage.setItem(STORAGE_COPIED_BATCHES_KEY, JSON.stringify(next));
+      } catch (_) {}
+      return next;
+    });
+  };
+
+  const rawParsedBatches = useMemo(
+    () => splitRawOrderTextIntoBatches(rawPasteOrderText, batchMaxLines, { includeBatchTagInName }),
+    [rawPasteOrderText, batchMaxLines, includeBatchTagInName]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -352,6 +496,13 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
       if (cloudVis) {
         latestVisibilityRef.current = cloudVis;
         setVisibilityConfig(cloudVis);
+        if (cloudVis.global?.batchMaxLines != null) {
+          const syncedLimit = clampBatchMaxLines(cloudVis.global.batchMaxLines);
+          setBatchMaxLines(syncedLimit);
+          try {
+            localStorage.setItem(STORAGE_BATCH_LIMIT_KEY, String(syncedLimit));
+          } catch (_) {}
+        }
       }
     });
 
@@ -437,6 +588,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
         allVendorsList: allVendorsPayload,
         watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
         watermarkOpacity: normalizeWatermarkOpacity(visibilityConfig.global?.watermarkOpacity),
+        batchMaxLines: clampBatchMaxLines(visibilityConfig.global?.batchMaxLines ?? batchMaxLines),
         allVisibilityConfig: visibilityConfig,
         shareTimerMode: activeEffectiveVisibility.timerMode || 'unlimited',
         shareTimerHours: Number(activeEffectiveVisibility.timerHours) || 0,
@@ -464,6 +616,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               hidePrices: activeEffectiveVisibility.hidePrices,
               watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
               watermarkOpacity: normalizeWatermarkOpacity(visibilityConfig.global?.watermarkOpacity),
+              batchMaxLines: clampBatchMaxLines(visibilityConfig.global?.batchMaxLines ?? batchMaxLines),
               timerMode: activeEffectiveVisibility.timerMode || 'unlimited',
               timerHours: Number(activeEffectiveVisibility.timerHours) || 0
             }
@@ -477,6 +630,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               hidePrices: activeEffectiveVisibility.hidePrices,
               watermarkEnabled: visibilityConfig.global?.watermarkEnabled !== false,
               watermarkOpacity: normalizeWatermarkOpacity(visibilityConfig.global?.watermarkOpacity),
+              batchMaxLines: clampBatchMaxLines(visibilityConfig.global?.batchMaxLines ?? batchMaxLines),
               timerMode: activeEffectiveVisibility.timerMode || 'unlimited',
               timerHours: Number(activeEffectiveVisibility.timerHours) || 0
             }
@@ -618,6 +772,13 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
       if (msg.type === 'OLAM_CATALOG_COPY_LINK') {
         if (canAdmin) {
           iframeActionHandlersRef.current.onCopyShareLinkFromIframe?.();
+        }
+        return;
+      }
+
+      if (msg.type === 'OLAM_CATALOG_SAVE_BATCH_LIMIT') {
+        if (canAdmin && msg.maxLines != null) {
+          updateBatchMaxLines(msg.maxLines);
         }
         return;
       }
@@ -2021,6 +2182,47 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
+                <div
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs"
+                  title="Sincronizado en Supabase: limita las líneas por bloque tanto para copiar a MiNegocio como para dividir automáticamente el envío de clientes por WhatsApp"
+                >
+                  <Layers size={13} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <span className="font-bold text-indigo-950 dark:text-indigo-200 whitespace-nowrap">Máx. líneas/lote (WA y MiNegocio):</span>
+                  <input
+                    type="number"
+                    min={10}
+                    max={300}
+                    value={batchMaxLines}
+                    onChange={(e) => updateBatchMaxLines(e.target.value)}
+                    className="w-14 px-1.5 py-0.5 text-center font-black rounded-md border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                  />
+                  {[25, 50, 80, 85, 90].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => updateBatchMaxLines(preset)}
+                      title={preset === 25 ? '25 líneas: ideal para URLs cortas en móviles antiguos (<2,000 caracteres)' : `Máximo ${preset} líneas totales por lote`}
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-black cursor-pointer transition-colors ${
+                        batchMaxLines === preset
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowRawBatchModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all cursor-pointer shadow-sm"
+                  title="Pegar cualquier pedido largo recibido por WhatsApp y dividirlo en lotes para MiNegocio"
+                >
+                  <Scissors size={13} />
+                  <span>Dividir texto WhatsApp</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={loadOrdersHistory}
@@ -2214,6 +2416,11 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               ) : (
                 filteredOrders.slice(0, 200).map((order) => {
                   const isExpanded = expandedOrderId === order.id;
+                  const batchPlan = splitOrderIntoMiNegocioBatches(order, batchMaxLines, { includeBatchTagInName });
+                  const orderBatches = batchPlan.batches || [];
+                  const needsBatching = orderBatches.length > 1;
+                  const copiedBatchesCount = orderBatches.filter((b) => Boolean(copiedBatchesMap[makeBatchStorageKey(order.id, batchMaxLines, b.batchIndex)])).length;
+                  const nextPendingBatch = orderBatches.find((b) => !copiedBatchesMap[makeBatchStorageKey(order.id, batchMaxLines, b.batchIndex)]) || orderBatches[0];
                   const statusBadgeStyle =
                     order.status === 'Atendido'
                       ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300'
@@ -2242,6 +2449,18 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                                 App Interna
+                              </span>
+                            )}
+                            {needsBatching && (
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                copiedBatchesCount >= orderBatches.length
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
+                              }`}>
+                                <Layers size={10} />
+                                {copiedBatchesCount > 0
+                                  ? `${copiedBatchesCount}/${orderBatches.length} lotes copiados`
+                                  : `${orderBatches.length} lotes MiNegocio (${batchPlan.totalLines} lín.)`}
                               </span>
                             )}
                           </div>
@@ -2303,6 +2522,8 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                             <table className="w-full text-left border-collapse text-xs">
                               <thead>
                                 <tr className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-black uppercase">
+                                  <th className="py-2 px-2.5 text-center">#</th>
+                                  {needsBatching && <th className="py-2 px-2 text-center">Lote</th>}
                                   <th className="py-2 px-3">Clave</th>
                                   <th className="py-2 px-3">Producto</th>
                                   <th className="py-2 px-3 text-right">Cant.</th>
@@ -2311,40 +2532,174 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {(order.items || []).map((it, iIdx) => (
+                                {(order.items || []).map((it, iIdx) => {
+                                  const itemBatchNum = Math.floor(iIdx / Math.max(1, batchPlan.maxItemsPerBatch)) + 1;
+                                  return (
                                   <tr key={`${order.id}_it_${iIdx}`}>
+                                    <td className="py-1.5 px-2.5 text-center text-[11px] font-bold text-slate-400">{iIdx + 1}</td>
+                                    {needsBatching && (
+                                      <td className="py-1.5 px-2 text-center">
+                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                                          itemBatchNum % 2 === 1
+                                            ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'
+                                            : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
+                                        }`}>
+                                          L{itemBatchNum}
+                                        </span>
+                                      </td>
+                                    )}
                                     <td className="py-1.5 px-3 font-mono font-bold text-slate-600 dark:text-slate-400">{it.code}</td>
                                     <td className="py-1.5 px-3 font-semibold text-slate-800 dark:text-slate-200">{it.name || it.rawDesc}</td>
                                     <td className="py-1.5 px-3 text-right font-black text-blue-700 dark:text-blue-400">{it.qty}</td>
                                     <td className="py-1.5 px-3 text-right text-slate-600 dark:text-slate-400">Q{Number(it.unitPrice || 0).toFixed(2)}</td>
                                     <td className="py-1.5 px-3 text-right font-bold text-slate-900 dark:text-white">Q{Number(it.subtotal || 0).toFixed(2)}</td>
                                   </tr>
-                                ))}
+                                  );
+                                })}
                               </tbody>
                             </table>
                           </div>
+
+                          {/* Panel de Copiado por Lotes para MiNegocio cuando supera el límite configurado */}
+                          {needsBatching && (
+                            <div className="bg-indigo-50/90 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-2xl p-3.5 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                  <div className="text-xs font-black text-indigo-950 dark:text-indigo-200 flex items-center gap-1.5">
+                                    <AlertTriangle size={14} className="text-amber-600 shrink-0" />
+                                    <span>
+                                      Pedido largo ({batchPlan.totalItems} productos / {batchPlan.totalLines} líneas) — Dividido en {orderBatches.length} lotes seguros para MiNegocio (máx. {batchMaxLines} líneas)
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] font-semibold text-indigo-800/80 dark:text-indigo-300 mt-0.5 flex flex-wrap items-center gap-3">
+                                    <span>Progreso: <strong>{copiedBatchesCount} de {orderBatches.length}</strong> lotes copiados</span>
+                                    <span>• Verificado: <strong>{orderBatches.reduce((s, b) => s + b.itemsCount, 0)}/{batchPlan.totalItems}</strong> productos cubiertos sin pérdidas</span>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {nextPendingBatch && copiedBatchesCount < orderBatches.length && (
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const ok = await copyTextReliable(nextPendingBatch.text);
+                                        if (ok) {
+                                          markBatchAsCopied(order.id, batchMaxLines, nextPendingBatch.batchIndex);
+                                          setStatusMsg(`Lote ${nextPendingBatch.batchIndex} de ${orderBatches.length} copiado (${nextPendingBatch.itemsCount} prod., ${nextPendingBatch.lineCount} líneas). Pega en MiNegocio.`);
+                                          setTimeout(() => setStatusMsg(''), 4000);
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow-sm cursor-pointer"
+                                    >
+                                      <Copy size={12} />
+                                      <span>Copiar siguiente (Lote {nextPendingBatch.batchIndex})</span>
+                                    </button>
+                                  )}
+                                  {copiedBatchesCount > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => clearCopiedBatchesForScope(order.id)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold hover:bg-slate-100 cursor-pointer"
+                                    >
+                                      <RotateCcw size={11} />
+                                      <span>Reiniciar marcas</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={includeBatchTagInName}
+                                  onChange={(e) => setIncludeBatchTagInName(e.target.checked)}
+                                  className="rounded border-indigo-400"
+                                />
+                                <span>Agregar etiqueta &quot;(Lote X/Y)&quot; al nombre del cliente en cada lote</span>
+                              </label>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                {orderBatches.map((batch) => {
+                                  const copiedMeta = copiedBatchesMap[makeBatchStorageKey(order.id, batchMaxLines, batch.batchIndex)];
+                                  const isCopied = Boolean(copiedMeta);
+                                  return (
+                                    <div
+                                      key={`${order.id}_b_${batch.batchIndex}`}
+                                      className={`p-2.5 rounded-xl border flex flex-col justify-between gap-2 transition-all ${
+                                        isCopied
+                                          ? 'bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-700'
+                                          : 'bg-white dark:bg-slate-900 border-indigo-200 dark:border-indigo-800'
+                                      }`}
+                                    >
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                          <div className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                                            <span>Lote {batch.batchIndex} de {batch.totalBatches}</span>
+                                            {isCopied && (
+                                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-600 text-white">
+                                                ✅ {copiedMeta.timeLabel || 'Copiado'}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold mt-0.5">
+                                            Prod. {batch.startItemNumber}–{batch.endItemNumber} ({batch.itemsCount} ítems • {batch.lineCount} lín.)
+                                          </div>
+                                        </div>
+                                        <div className="text-xs font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                                          Q{Number(batch.subtotal || 0).toFixed(2)}
+                                        </div>
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          const ok = await copyTextReliable(batch.text);
+                                          if (ok) {
+                                            markBatchAsCopied(order.id, batchMaxLines, batch.batchIndex);
+                                            setStatusMsg(`Lote ${batch.batchIndex}/${batch.totalBatches} (${order.orderNumber}) copiado: productos ${batch.startItemNumber} al ${batch.endItemNumber} (${batch.lineCount} líneas).`);
+                                            setTimeout(() => setStatusMsg(''), 4000);
+                                          }
+                                        }}
+                                        className={`w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-black cursor-pointer transition-colors ${
+                                          isCopied
+                                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                            : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                                        }`}
+                                      >
+                                        {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                                        <span>{isCopied ? `Volver a copiar Lote ${batch.batchIndex}` : `Copiar Lote ${batch.batchIndex}`}</span>
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
 
                           <div className="flex items-center justify-between flex-wrap gap-2">
                             <div className="flex items-center gap-2 flex-wrap">
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const cleanForMiNegocio = (s) => String(s || '').replace(/\*+/g, ' ').replace(/->/g, ' ').replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
-                                  const exactFormat = `Nombre: ${cleanForMiNegocio(order.clientName)}\n\n${(order.items || []).map((it) => `*${it.qty} -> ${cleanForMiNegocio(it.rawDesc || it.name)} :${String(it.code || '').replace(/\*+/g, '').trim()}`).join('\n')}\n\nTotal estimado: Q${Number(order.totalAmount || 0).toFixed(2)}`;
-                                  try { await navigator.clipboard.writeText(exactFormat); } catch (_) {}
-                                  setStatusMsg(`Pedido ${order.orderNumber} copiado limpio para MiNegocio.`);
+                                  const exactFormat = `Nombre: ${cleanForMiNegocioText(order.clientName)}\n\n${(order.items || []).map((it) => `*${it.qty} -> ${cleanForMiNegocioText(it.rawDesc || it.name)} :${String(it.code || '').replace(/\*+/g, '').trim()}`).join('\n')}\n\nTotal estimado: Q${Number(order.totalAmount || 0).toFixed(2)}`;
+                                  await copyTextReliable(exactFormat);
+                                  setStatusMsg(`Pedido ${order.orderNumber} completo copiado para MiNegocio (${batchPlan.totalLines} líneas).`);
                                   setTimeout(() => setStatusMsg(''), 3000);
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                                  needsBatching
+                                    ? 'bg-slate-600 hover:bg-slate-700 text-white'
+                                    : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                                }`}
                               >
                                 <Copy size={12} />
-                                <span>Copiar Pedido</span>
+                                <span>{needsBatching ? `Copiar completo (${batchPlan.totalLines} lín.)` : `Copiar Pedido (${batchPlan.totalLines} lín.)`}</span>
                               </button>
 
                               {order.sellerPhone && (
                                 <a
                                   href={`https://api.whatsapp.com/send?phone=${encodeURIComponent(order.sellerPhone)}&text=${encodeURIComponent(
-                                    `Nombre: ${String(order.clientName || '').replace(/\*+/g, ' ').replace(/->/g, ' ').replace(/:/g, ' ').replace(/\s+/g, ' ').trim()}\n\n${(order.items || []).map((it) => `*${it.qty} -> ${String(it.rawDesc || it.name || '').replace(/\*+/g, ' ').replace(/->/g, ' ').replace(/:/g, ' ').replace(/\s+/g, ' ').trim()} :${String(it.code || '').replace(/\*+/g, '').trim()}`).join('\n')}\n\nTotal estimado: Q${Number(order.totalAmount || 0).toFixed(2)}`
+                                    `Nombre: ${cleanForMiNegocioText(order.clientName)}\n\n${(order.items || []).map((it) => `*${it.qty} -> ${cleanForMiNegocioText(it.rawDesc || it.name)} :${String(it.code || '').replace(/\*+/g, '').trim()}`).join('\n')}\n\nTotal estimado: Q${Number(order.totalAmount || 0).toFixed(2)}`
                                   )}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
@@ -4022,6 +4377,165 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
                 <button
                   type="button"
                   onClick={() => setShowVendorLinksModal(false)}
+                  className="px-4 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* MODAL: DIVIDIR TEXTO DE PEDIDO LARGO (WHATSAPP) POR LOTES PARA MINEGOCIO */}
+        {canAdmin && showRawBatchModal && (
+          <div className="fixed inset-0 z-[10060] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+              <div className="px-4 py-3 bg-gradient-to-r from-indigo-900 to-blue-900 text-white flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Scissors size={18} className="text-amber-300" />
+                  <div>
+                    <h4 className="font-black text-sm">Dividir Pedido Largo de WhatsApp en Lotes (MiNegocio)</h4>
+                    <p className="text-[11px] text-indigo-100">
+                      Pega cualquier pedido recibido por chat; se divide en lotes seguros de máx. {batchMaxLines} líneas sin perder productos.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRawBatchModal(false)}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-4 space-y-3 overflow-y-auto flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs">
+                    <span className="font-bold text-slate-700 dark:text-slate-200">Límite líneas/lote:</span>
+                    <input
+                      type="number"
+                      min={10}
+                      max={300}
+                      value={batchMaxLines}
+                      onChange={(e) => updateBatchMaxLines(e.target.value)}
+                      className="w-16 px-2 py-1 text-center font-black rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                    {[50, 80, 85, 90].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => updateBatchMaxLines(preset)}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-black cursor-pointer ${
+                          batchMaxLines === preset
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  {rawPasteOrderText && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRawPasteOrderText('');
+                        clearCopiedBatchesForScope('manual_paste');
+                      }}
+                      className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Limpiar texto y marcas
+                    </button>
+                  )}
+                </div>
+
+                <textarea
+                  rows={6}
+                  value={rawPasteOrderText}
+                  onChange={(e) => {
+                    setRawPasteOrderText(e.target.value);
+                    clearCopiedBatchesForScope('manual_paste');
+                  }}
+                  placeholder={`Pega aquí el pedido recibido por WhatsApp, por ejemplo:\nNombre: Farmacia Central\n\n*2 -> PRODUCTO UNO :101\n*5 -> PRODUCTO DOS :102\n...\nTotal estimado: Q1,250.00`}
+                  className="w-full p-3 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                />
+
+                {rawParsedBatches.totalItems > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-indigo-950 dark:text-indigo-100">
+                        Cliente: <strong>{rawParsedBatches.clientName}</strong> • {rawParsedBatches.totalItems} productos ({rawParsedBatches.totalLines} líneas) → <strong>{rawParsedBatches.batches.length} {rawParsedBatches.batches.length === 1 ? 'lote' : 'lotes'}</strong>
+                      </span>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={includeBatchTagInName}
+                          onChange={(e) => setIncludeBatchTagInName(e.target.checked)}
+                        />
+                        <span>Incluir (Lote X/Y) en Nombre</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {rawParsedBatches.batches.map((b) => {
+                        const copiedMeta = copiedBatchesMap[makeBatchStorageKey('manual_paste', batchMaxLines, b.batchIndex)];
+                        const isCopied = Boolean(copiedMeta);
+                        return (
+                          <div
+                            key={`raw_b_${b.batchIndex}`}
+                            className={`p-3 rounded-xl border flex flex-col justify-between gap-2 ${
+                              isCopied
+                                ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-700'
+                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <div className="text-xs font-black text-slate-900 dark:text-white">
+                                  Lote {b.batchIndex} de {b.totalBatches}
+                                </div>
+                                <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                  Líneas producto {b.startItemNumber}–{b.endItemNumber} ({b.itemsCount} ítems • {b.lineCount} lín. totales)
+                                </div>
+                              </div>
+                              {isCopied && (
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-600 text-white">
+                                  ✅ {copiedMeta.timeLabel || 'Copiado'}
+                                </span>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await copyTextReliable(b.text);
+                                if (ok) {
+                                  markBatchAsCopied('manual_paste', batchMaxLines, b.batchIndex);
+                                  setStatusMsg(`Lote ${b.batchIndex}/${b.totalBatches} copiado (${b.itemsCount} productos, ${b.lineCount} líneas).`);
+                                  setTimeout(() => setStatusMsg(''), 3500);
+                                }
+                              }}
+                              className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-black cursor-pointer ${
+                                isCopied
+                                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                  : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                              }`}
+                            >
+                              {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                              <span>{isCopied ? `Volver a copiar Lote ${b.batchIndex}` : `Copiar Lote ${b.batchIndex}`}</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowRawBatchModal(false)}
                   className="px-4 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold cursor-pointer"
                 >
                   Cerrar
