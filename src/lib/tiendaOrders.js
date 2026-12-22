@@ -403,6 +403,10 @@ export function splitRawOrderTextIntoBatches(
   allLines.forEach((rawLine) => {
     const trimmed = rawLine.trim();
     if (!trimmed) return;
+    // Ignorar líneas separadoras internas de lote (ej. "---------------- FIN LOTE 1 ----------------")
+    if (/^[-=_━─]{4,}.*(fin|inicio|lote|parte|bloque)/i.test(trimmed) || /^[-=_━─]{8,}$/.test(trimmed)) {
+      return;
+    }
     if (/^nombre\s*:/i.test(trimmed)) {
       const extracted = trimmed.replace(/^nombre\s*:\s*/i, '').trim();
       if (extracted) clientName = cleanForMiNegocioText(extracted);

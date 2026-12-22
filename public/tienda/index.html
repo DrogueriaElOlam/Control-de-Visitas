@@ -2030,166 +2030,6 @@
             justify-content: center;
             flex-wrap: wrap;
         }
-
-        /* ENVIO CONTINUO POR LOTES A WHATSAPP */
-        .wa-batch-progress-wrap {
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            padding: 12px 14px;
-            margin-bottom: 12px;
-        }
-        .wa-batch-progress-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            flex-wrap: wrap;
-            font-size: 12.5px;
-            font-weight: 800;
-            color: #0f172a;
-            margin-bottom: 8px;
-        }
-        .wa-batch-progress-bar {
-            width: 100%;
-            height: 10px;
-            border-radius: 999px;
-            background: #e2e8f0;
-            overflow: hidden;
-        }
-        .wa-batch-progress-fill {
-            height: 100%;
-            width: 0%;
-            border-radius: 999px;
-            background: linear-gradient(90deg, #16a34a, #22c55e);
-            transition: width 0.25s ease;
-        }
-        .wa-batch-next-box {
-            background: linear-gradient(135deg, #ecfdf5 0%, #dcfce7 100%);
-            border: 2px solid #22c55e;
-            border-radius: 14px;
-            padding: 14px;
-            margin-bottom: 14px;
-            box-shadow: 0 6px 18px rgba(22, 163, 74, 0.14);
-        }
-        .wa-batch-next-box.all-done {
-            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-            border-color: #3b82f6;
-            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.12);
-        }
-        .wa-batch-next-badge {
-            display: inline-block;
-            font-size: 10.5px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            padding: 3px 9px;
-            border-radius: 999px;
-            background: #15803d;
-            color: #ffffff;
-            margin-bottom: 6px;
-        }
-        .wa-batch-next-box.all-done .wa-batch-next-badge {
-            background: #1d4ed8;
-        }
-        .btn-wa-pulse {
-            width: 100%;
-            padding: 12px 16px;
-            font-size: 15px;
-            font-weight: 800;
-            border-radius: 11px;
-            text-decoration: none !important;
-            box-shadow: 0 6px 16px rgba(22, 163, 74, 0.28);
-            animation: waBtnPulse 1.8s infinite;
-        }
-        @keyframes waBtnPulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.015); }
-        }
-        .wa-batch-url-warn {
-            margin-top: 9px;
-            padding: 8px 10px;
-            border-radius: 9px;
-            background: #fffbeb;
-            border: 1px solid #fcd34d;
-            color: #92400e;
-            font-size: 11.5px;
-            line-height: 1.45;
-        }
-        .wa-batch-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 36vh;
-            overflow-y: auto;
-            padding-right: 2px;
-        }
-        .wa-batch-card {
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
-            padding: 10px 12px;
-            background: #ffffff;
-        }
-        .wa-batch-card.is-sent {
-            background: #f0fdf4;
-            border-color: #86efac;
-        }
-        .wa-batch-card.is-next {
-            background: #fefce8;
-            border-color: #facc15;
-            box-shadow: 0 2px 8px rgba(250, 204, 21, 0.18);
-        }
-        .wa-batch-card-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-        .wa-batch-card-title {
-            font-size: 13px;
-            font-weight: 800;
-            color: #0f172a;
-        }
-        .wa-batch-card-meta {
-            font-size: 11.5px;
-            color: #475569;
-            margin-top: 2px;
-        }
-        .wa-batch-pill {
-            font-size: 11px;
-            font-weight: 800;
-            padding: 2px 8px;
-            border-radius: 999px;
-        }
-        .wa-batch-pill.sent {
-            background: #dcfce7;
-            color: #166534;
-        }
-        .wa-batch-pill.pending {
-            background: #fef3c7;
-            color: #92400e;
-        }
-        .wa-batch-actions-row {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: wrap;
-            margin-top: 8px;
-        }
-        .wa-batch-preview pre {
-            margin: 6px 0 0;
-            padding: 8px;
-            border-radius: 7px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            font-size: 11px;
-            max-height: 120px;
-            overflow: auto;
-            white-space: pre-wrap;
-            word-break: break-word;
-            font-family: monospace;
-        }
     </style>
 </head>
 <body>
@@ -2629,51 +2469,6 @@
         </div>
     </div>
 
-    <!-- MODAL: CONTINUOUS WHATSAPP BATCH SENDING (MULTI-LOT QUEUE) -->
-    <div id="modWaBatches" class="modal-backdrop">
-        <div class="modal" style="max-width:610px;">
-            <div class="modal-header" style="background:linear-gradient(135deg,#065f46,#15803d);">
-                <h3><i class="fa fa-whatsapp"></i> Envío Continuo por Lotes a WhatsApp</h3>
-                <button id="btnCloseWaBatchesTop" type="button" class="modal-close">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div id="waBatchMetaSummary" style="font-size:12.5px;color:#334155;margin-bottom:10px;line-height:1.45;"></div>
-
-                <div class="wa-batch-progress-wrap">
-                    <div class="wa-batch-progress-head">
-                        <span id="waBatchProgressText">0 de 0 lotes enviados</span>
-                        <span id="waBatchProgressPct" style="color:#15803d;">0%</span>
-                    </div>
-                    <div class="wa-batch-progress-bar">
-                        <div id="waBatchProgressFill" class="wa-batch-progress-fill"></div>
-                    </div>
-                </div>
-
-                <div id="waBatchNextBox" class="wa-batch-next-box"></div>
-
-                <label class="share-opt-row" for="waBatchAutoCopyReturn" style="margin:0 0 10px;padding:7px 10px;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc;">
-                    <input id="waBatchAutoCopyReturn" type="checkbox" checked>
-                    <span><strong>Modo continuo:</strong> al regresar de WhatsApp, preparar y copiar automáticamente el siguiente lote al portapapeles</span>
-                </label>
-
-                <div id="waBatchesList" class="wa-batch-list"></div>
-            </div>
-            <div class="modal-footer">
-                <span id="waBatchesFooterStatus" style="font-size:11.5px;color:var(--muted);font-weight:600;">
-                    Pedido completo ya respaldado en la tienda.
-                </span>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button id="btnClearPendingWaBatches" type="button" class="btn btn-outline btn-sm" style="color:#b91c1c;border-color:#fecaca;">
-                        Descartar cola
-                    </button>
-                    <button id="btnCloseWaBatches" type="button" class="btn btn-primary btn-sm">
-                        Finalizar y cerrar
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- MODAL: SHARE CATALOG -->
     <div id="modShare" class="modal-backdrop">
         <div class="modal" style="max-width:580px;">
@@ -2779,10 +2574,10 @@
                             <input id="cfgAddress" type="text" placeholder="Opcional">
                         </div>
                         <div class="field form-full">
-                            <label for="cfgBatchMaxLines">Máx. líneas por envío WhatsApp / MiNegocio (ej. 85 — divide pedidos largos automáticamente)</label>
+                            <label for="cfgBatchMaxLines">Máx. líneas por lote WhatsApp / MiNegocio (ej. 85 — inserta separador interno al superar este límite)</label>
                             <input id="cfgBatchMaxLines" type="number" min="10" max="300" step="1" placeholder="85">
                             <div style="margin-top:4px;font-size:11px;color:var(--muted);">
-                                Cuando un cliente arme un pedido que supere este límite (por ejemplo 200 productos), la tienda lo dividirá en lotes continuos sin perder ninguna línea. Por defecto: 85 líneas (hasta 81 productos + encabezado y total).
+                                Si un pedido supera este número de líneas, al enviarlo por WhatsApp la tienda insertará automáticamente un separador visual discreto entre cada lote sin alterar la estructura del mensaje ni mostrar avisos al cliente. Por defecto: 85 líneas (hasta 81 productos por lote).
                             </div>
                         </div>
                     </div>
@@ -4384,13 +4179,26 @@
 
                 var fullBody = headerPrefix + '\n\n' + allItemLines.join('\n') + (allItemLines.length ? '\n' : '');
                 var fullTextWithTotal = fullBody + '\nTotal estimado: Q' + grandTotal.toFixed(2);
+                var footerLine = hidePricesFlag
+                    ? 'Solicito cotización de este pedido.'
+                    : ('Total estimado: Q' + grandTotal.toFixed(2));
 
-                var totalBatches = Math.max(1, Math.ceil(items.length / maxItemsPerBatch));
+                var totalStandardLines = allItemLines.length + 4;
+                var exceedsMaxLines = totalStandardLines > maxLines;
+                var totalBatches = exceedsMaxLines
+                    ? Math.max(1, Math.ceil(items.length / maxItemsPerBatch))
+                    : 1;
                 var batches = [];
+                var singleMessageParts = [];
+
                 for (var bi = 0; bi < totalBatches; bi++) {
                     var startIdx = bi * maxItemsPerBatch;
-                    var slice = items.slice(startIdx, startIdx + maxItemsPerBatch);
-                    var sliceLines = allItemLines.slice(startIdx, startIdx + maxItemsPerBatch);
+                    var slice = exceedsMaxLines
+                        ? items.slice(startIdx, startIdx + maxItemsPerBatch)
+                        : items.slice();
+                    var sliceLines = exceedsMaxLines
+                        ? allItemLines.slice(startIdx, startIdx + maxItemsPerBatch)
+                        : allItemLines.slice();
                     var batchNum = bi + 1;
                     var batchSubtotal = 0;
                     var batchUnits = 0;
@@ -4419,15 +4227,25 @@
                         lineCount: batchText.split('\n').length,
                         text: batchText
                     });
+
+                    singleMessageParts.push(sliceLines.join('\n'));
+                    if (totalBatches > 1 && batchNum < totalBatches) {
+                        singleMessageParts.push('\n---------------- FIN LOTE ' + batchNum + ' ----------------\n');
+                    }
                 }
+
+                var whatsappSingleMessage = headerPrefix + '\n\n' + singleMessageParts.join('\n') + '\n\n' + footerLine;
 
                 return {
                     clientName: safeClientName,
                     maxLines: maxLines,
                     maxItemsPerBatch: maxItemsPerBatch,
                     totalItems: items.length,
+                    totalStandardLines: totalStandardLines,
+                    exceedsMaxLines: exceedsMaxLines,
                     totalAmount: Math.round(grandTotal * 100) / 100,
                     fullTextWithTotal: fullTextWithTotal,
+                    whatsappSingleMessage: whatsappSingleMessage,
                     batches: batches
                 };
             }
@@ -4463,202 +4281,6 @@
                 }
             }
 
-            var pendingWaQueueState = null;
-
-            function loadPendingWaBatchQueue() {
-                if (pendingWaQueueState && Array.isArray(pendingWaQueueState.batches)) {
-                    return pendingWaQueueState;
-                }
-                try {
-                    var raw = localStorage.getItem(STORAGE_PENDING_WA_BATCHES_KEY);
-                    if (!raw) return null;
-                    var parsed = JSON.parse(raw);
-                    if (!parsed || !Array.isArray(parsed.batches) || !parsed.batches.length) return null;
-                    if (parsed.createdAt && (Date.now() - Number(parsed.createdAt)) > 12 * 3600 * 1000) {
-                        clearPendingWaBatchQueue();
-                        return null;
-                    }
-                    pendingWaQueueState = parsed;
-                    return pendingWaQueueState;
-                } catch (e) {
-                    return null;
-                }
-            }
-
-            function savePendingWaBatchQueue(queueObj) {
-                pendingWaQueueState = queueObj || null;
-                try {
-                    if (queueObj) {
-                        localStorage.setItem(STORAGE_PENDING_WA_BATCHES_KEY, JSON.stringify(queueObj));
-                    } else {
-                        localStorage.removeItem(STORAGE_PENDING_WA_BATCHES_KEY);
-                    }
-                } catch (e) {}
-            }
-
-            function clearPendingWaBatchQueue() {
-                pendingWaQueueState = null;
-                try { localStorage.removeItem(STORAGE_PENDING_WA_BATCHES_KEY); } catch (e) {}
-            }
-
-            function markWaBatchAsSent(batchIndex) {
-                var q = loadPendingWaBatchQueue();
-                if (!q || !Array.isArray(q.batches)) return;
-                var timeLabel = new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
-                for (var i = 0; i < q.batches.length; i++) {
-                    if (q.batches[i].batchIndex === batchIndex) {
-                        q.batches[i].sent = true;
-                        q.batches[i].sentAt = Date.now();
-                        q.batches[i].sentTimeLabel = timeLabel;
-                    }
-                }
-                savePendingWaBatchQueue(q);
-            }
-
-            function getRemainingWaBatchesCount(q) {
-                if (!q || !Array.isArray(q.batches)) return 0;
-                var rem = 0;
-                q.batches.forEach(function (b) { if (!b.sent) rem++; });
-                return rem;
-            }
-
-            function getNextPendingWaBatch(q) {
-                if (!q || !Array.isArray(q.batches)) return null;
-                for (var i = 0; i < q.batches.length; i++) {
-                    if (!q.batches[i].sent) return q.batches[i];
-                }
-                return null;
-            }
-
-            function renderWaBatchesModal() {
-                var q = loadPendingWaBatchQueue();
-                if (!q || !Array.isArray(q.batches) || !q.batches.length) return;
-                var totalB = q.batches.length;
-                var sentCount = 0;
-                q.batches.forEach(function (b) { if (b.sent) sentCount++; });
-                var remainingCount = totalB - sentCount;
-                var pct = Math.round((sentCount / totalB) * 100);
-                var nextBatch = getNextPendingWaBatch(q);
-
-                var metaEl = $('waBatchMetaSummary');
-                if (metaEl) {
-                    metaEl.innerHTML =
-                        '<strong>Pedido ' + escapeHtml(q.orderNumber || '') + '</strong> &middot; Cliente: <strong>' + escapeHtml(q.clientName || '') + '</strong><br>' +
-                        'Destino: <strong>' + escapeHtml(q.targetLabel || 'WhatsApp') + '</strong> &middot; ' +
-                        '<strong>' + q.totalItems + ' productos</strong> divididos en <strong>' + totalB + ' lotes</strong> (máx. ' + q.maxLines + ' líneas c/u).';
-                }
-
-                if ($('waBatchProgressText')) {
-                    $('waBatchProgressText').textContent = sentCount + ' de ' + totalB + ' lotes abiertos en WhatsApp' + (remainingCount > 0 ? ' (faltan ' + remainingCount + ')' : ' — ¡Completado!');
-                }
-                if ($('waBatchProgressPct')) $('waBatchProgressPct').textContent = pct + '%';
-                if ($('waBatchProgressFill')) $('waBatchProgressFill').style.width = pct + '%';
-
-                var nextBox = $('waBatchNextBox');
-                if (nextBox) {
-                    if (nextBatch) {
-                        nextBox.className = 'wa-batch-next-box';
-                        var nextHref = buildWaSendUrl(q.phone, nextBatch.text);
-                        var isLongUrl = nextHref.length > 1950;
-                        nextBox.innerHTML =
-                            '<div class="wa-batch-next-badge">Siguiente envío continuo listo: Lote ' + nextBatch.batchIndex + ' de ' + totalB + '</div>' +
-                            '<div style="font-size:13px;font-weight:800;color:#064e3b;margin-bottom:8px;">' +
-                                'Productos ' + nextBatch.startItemNumber + ' al ' + nextBatch.endItemNumber +
-                                ' (' + nextBatch.itemsCount + ' productos &middot; ' + nextBatch.lineCount + ' líneas)' +
-                                (!q.hidePrices && nextBatch.subtotal != null ? (' &middot; Subtotal Q' + Number(nextBatch.subtotal).toFixed(2)) : '') +
-                            '</div>' +
-                            '<a id="btnSendNextWaBatch" href="' + escapeHtml(nextHref) + '" target="_blank" rel="noopener noreferrer" data-send-wa-batch="' + nextBatch.batchIndex + '" class="btn btn-success btn-wa-pulse">' +
-                                '<i class="fa fa-whatsapp" style="font-size:19px;"></i> Enviar Lote ' + nextBatch.batchIndex + ' de ' + totalB + ' por WhatsApp' +
-                            '</a>' +
-                            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
-                                '<button type="button" class="btn btn-outline btn-sm" style="flex:1;background:#fff;" data-copy-wa-batch="' + nextBatch.batchIndex + '">' +
-                                    '<i class="fa fa-copy"></i> Copiar texto Lote ' + nextBatch.batchIndex +
-                                '</button>' +
-                                '<a href="' + escapeHtml(buildWaSendUrl(q.phone, '')) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="flex:1;background:#fff;color:#065f46;border-color:#86efac;" data-copy-open-wa-batch="' + nextBatch.batchIndex + '">' +
-                                    '<i class="fa fa-clipboard"></i> Copiar y abrir chat' +
-                                '</a>' +
-                            '</div>' +
-                            (isLongUrl
-                                ? '<div class="wa-batch-url-warn"><i class="fa fa-info-circle"></i> <strong>Respaldo automático activo:</strong> este lote es largo para algunos navegadores móviles (' + nextHref.length + ' caracteres en enlace). Al tocar el botón verde también se copia completo al portapapeles; si WhatsApp lo acorta, toca <strong>"Copiar y abrir chat"</strong> y pega directamente dentro del chat.</div>'
-                                : '');
-                    } else {
-                        nextBox.className = 'wa-batch-next-box all-done';
-                        nextBox.innerHTML =
-                            '<div class="wa-batch-next-badge">¡Envío completo en ' + totalB + ' lotes!</div>' +
-                            '<div style="font-size:13.5px;font-weight:800;color:#1e3a8a;margin-bottom:4px;">Ya se abrieron los ' + totalB + ' lotes de tus ' + q.totalItems + ' productos en WhatsApp.</div>' +
-                            '<div style="font-size:12px;color:#334155;">Si alguno no alcanzó a enviarse en WhatsApp, puedes reenviarlo individualmente desde la lista de abajo antes de cerrar.</div>';
-                    }
-                }
-
-                var autoChk = $('waBatchAutoCopyReturn');
-                if (autoChk) {
-                    autoChk.checked = q.autoCopyOnReturn !== false;
-                }
-
-                var listEl = $('waBatchesList');
-                if (listEl) {
-                    var html = '';
-                    q.batches.forEach(function (b) {
-                        var isNext = nextBatch && b.batchIndex === nextBatch.batchIndex;
-                        var bHref = buildWaSendUrl(q.phone, b.text);
-                        html +=
-                            '<div class="wa-batch-card' + (b.sent ? ' is-sent' : (isNext ? ' is-next' : '')) + '">' +
-                                '<div class="wa-batch-card-head">' +
-                                    '<div>' +
-                                        '<div class="wa-batch-card-title">Lote ' + b.batchIndex + ' de ' + totalB + ' &middot; Ítems ' + b.startItemNumber + '–' + b.endItemNumber + '</div>' +
-                                        '<div class="wa-batch-card-meta">' +
-                                            b.itemsCount + ' productos &middot; ' + b.lineCount + ' líneas' +
-                                            (!q.hidePrices && b.subtotal != null ? (' &middot; Q' + Number(b.subtotal).toFixed(2)) : '') +
-                                        '</div>' +
-                                    '</div>' +
-                                    '<span class="wa-batch-pill ' + (b.sent ? 'sent' : 'pending') + '">' +
-                                        (b.sent ? ('✅ Abierto ' + escapeHtml(b.sentTimeLabel || '')) : '⏳ Pendiente') +
-                                    '</span>' +
-                                '</div>' +
-                                '<div class="wa-batch-actions-row">' +
-                                    '<a href="' + escapeHtml(bHref) + '" target="_blank" rel="noopener noreferrer" class="btn ' + (b.sent ? 'btn-outline' : 'btn-success') + ' btn-sm" data-send-wa-batch="' + b.batchIndex + '">' +
-                                        '<i class="fa fa-whatsapp"></i> ' + (b.sent ? 'Reenviar Lote ' + b.batchIndex : 'Enviar Lote ' + b.batchIndex) +
-                                    '</a>' +
-                                    '<button type="button" class="btn btn-outline btn-sm" data-copy-wa-batch="' + b.batchIndex + '">' +
-                                        '<i class="fa fa-copy"></i> Copiar' +
-                                    '</button>' +
-                                '</div>' +
-                                '<details class="wa-batch-preview" style="margin-top:6px;">' +
-                                    '<summary style="cursor:pointer;font-size:11px;font-weight:700;color:#475569;">Ver texto del Lote ' + b.batchIndex + '</summary>' +
-                                    '<pre>' + escapeHtml(b.text) + '</pre>' +
-                                '</details>' +
-                            '</div>';
-                    });
-                    listEl.innerHTML = html;
-                }
-
-                var footerStatus = $('waBatchesFooterStatus');
-                var closeBtn = $('btnCloseWaBatches');
-                if (footerStatus) {
-                    footerStatus.textContent = remainingCount > 0
-                        ? ('Faltan ' + remainingCount + ' lote(s) por enviar en WhatsApp.')
-                        : 'Todos los lotes completados.';
-                    footerStatus.style.color = remainingCount > 0 ? '#b45309' : '#15803d';
-                }
-                if (closeBtn) {
-                    closeBtn.textContent = remainingCount > 0 ? 'Cerrar después' : 'Finalizar y cerrar';
-                }
-            }
-
-            function openWaBatchesModal() {
-                renderWaBatchesModal();
-                openModal('modWaBatches');
-            }
-
-            function findBatchInPendingQueue(batchNum) {
-                var q = loadPendingWaBatchQueue();
-                if (!q || !Array.isArray(q.batches)) return null;
-                for (var i = 0; i < q.batches.length; i++) {
-                    if (q.batches[i].batchIndex === Number(batchNum)) return q.batches[i];
-                }
-                return null;
-            }
-
             function recalcCartSummary(cart) {
                 var total = 0;
                 var totalUnits = 0;
@@ -4669,19 +4291,11 @@
                     total += qty * price;
                     totalUnits += qty;
                 });
-                var maxL = getActiveBatchMaxLines();
-                var maxItemsBatch = Math.max(1, maxL - 4);
-                var batchesNeeded = Math.max(1, Math.ceil(cart.itms.length / maxItemsBatch));
-                $('cartUnitsSummary').innerHTML =
+                $('cartUnitsSummary').textContent =
                     cart.itms.length + (cart.itms.length === 1 ? ' producto' : ' productos') +
-                    ' (' + (Math.round(totalUnits * 100) / 100) + (totalUnits === 1 ? ' unidad)' : ' unidades)') +
-                    (batchesNeeded > 1
-                        ? '<div style="margin-top:4px;padding:5px 8px;border-radius:7px;background:#fffbeb;border:1px solid #fcd34d;font-size:11px;color:#92400e;font-weight:700;line-height:1.35;">Pedido amplio (' + cart.itms.length + ' productos): al enviar, se dividirá automáticamente en <strong>' + batchesNeeded + ' lotes continuos por WhatsApp</strong> (máx. ' + maxL + ' líneas c/u) para no perder ningún producto.</div>'
-                        : '');
+                    ' (' + (Math.round(totalUnits * 100) / 100) + (totalUnits === 1 ? ' unidad)' : ' unidades)');
                 if ($('btnSendCartText')) {
-                    $('btnSendCartText').textContent = batchesNeeded > 1
-                        ? ('Enviar Pedido en ' + batchesNeeded + ' Lotes por WhatsApp')
-                        : 'Enviar Pedido por WhatsApp';
+                    $('btnSendCartText').textContent = 'Enviar Pedido por WhatsApp';
                 }
                 var target = getCartOrderTarget();
                 $('cartWaNumberLabel').textContent = target.phone
@@ -5342,10 +4956,7 @@
                         try { window.scrollTo(0, yPos); } catch (eScr) {}
                     }, 180);
                 }
-                var pendingWaQueue = loadPendingWaBatchQueue();
-                if (pendingWaQueue && getRemainingWaBatchesCount(pendingWaQueue) > 0) {
-                    openWaBatchesModal();
-                }
+                try { localStorage.removeItem(STORAGE_PENDING_WA_BATCHES_KEY); } catch (eClrWa) {}
             }
 
             function openModal(id) { $(id).classList.add('open'); saveTiendaUiRecoveryState(); }
@@ -8985,8 +8596,8 @@
                     var hidePricesNow = isPriceHidden();
                     var built = buildCartWhatsAppBatches(clientName, cart.itms, maxLinesCfg, hidePricesNow);
 
-                    // Guardar silenciosamente el pedido completo en Supabase (con total real e historial unificado para Admin/Supervisor)
-                    var orderRec = saveOrderToDatabase(
+                    // Guardar silenciosamente el pedido completo en Supabase (sin alterar su estructura estándar en Historial de Pedidos)
+                    saveOrderToDatabase(
                         clientName,
                         target,
                         cart.itms,
@@ -8997,148 +8608,14 @@
                     saveCart({ itms: [] });
                     closeModal('modCart');
 
-                    if (built.batches.length <= 1) {
-                        var singleText = (built.batches[0] && built.batches[0].text) || built.fullTextWithTotal;
-                        var singleHref = buildWaSendUrl(target.phone, singleText);
-                        if (singleHref.length > 1950) {
-                            silentCopyText(singleText);
-                        }
-                        showToast('Pedido registrado en el historial y abriendo WhatsApp...', 'success');
-                        window.open(singleHref, '_blank');
-                        return;
+                    var finalWaText = built.whatsappSingleMessage || built.fullTextWithTotal;
+                    var finalWaHref = buildWaSendUrl(target.phone, finalWaText);
+                    if (finalWaHref.length > 1950) {
+                        silentCopyText(finalWaText);
                     }
-
-                    var firstSentLabel = new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
-                    var queueObj = {
-                        orderNumber: (orderRec && orderRec.orderNumber) ? orderRec.orderNumber : 'PEDIDO',
-                        clientName: built.clientName,
-                        phone: target.phone,
-                        targetLabel: target.label || 'WhatsApp',
-                        maxLines: built.maxLines,
-                        totalItems: built.totalItems,
-                        hidePrices: hidePricesNow,
-                        createdAt: Date.now(),
-                        autoCopyOnReturn: true,
-                        batches: built.batches.map(function (b, idx) {
-                            return Object.assign({}, b, {
-                                sent: idx === 0,
-                                sentAt: idx === 0 ? Date.now() : null,
-                                sentTimeLabel: idx === 0 ? firstSentLabel : ''
-                            });
-                        })
-                    };
-                    savePendingWaBatchQueue(queueObj);
-                    silentCopyText(built.batches[0].text);
-                    openWaBatchesModal();
-                    showToast('Pedido dividido en ' + built.batches.length + ' lotes (máx. ' + built.maxLines + ' lín.). Abriendo Lote 1 en WhatsApp...', 'success');
-                    window.open(buildWaSendUrl(target.phone, built.batches[0].text), '_blank');
+                    showToast('Pedido registrado en el historial y abriendo WhatsApp...', 'success');
+                    window.open(finalWaHref, '_blank');
                 });
-
-                // Eventos del modal de envío continuo por lotes a WhatsApp
-                function handleWaBatchClickInteraction(ev) {
-                    var sendAnchor = ev.target.closest('[data-send-wa-batch]');
-                    if (sendAnchor) {
-                        var bIdx = Number(sendAnchor.dataset.sendWaBatch);
-                        var bObj = findBatchInPendingQueue(bIdx);
-                        if (bObj) {
-                            silentCopyText(bObj.text);
-                            markWaBatchAsSent(bIdx);
-                            setTimeout(function () {
-                                renderWaBatchesModal();
-                            }, 180);
-                        }
-                        return;
-                    }
-                    var copyOpenAnchor = ev.target.closest('[data-copy-open-wa-batch]');
-                    if (copyOpenAnchor) {
-                        var bIdx2 = Number(copyOpenAnchor.dataset.copyOpenWaBatch);
-                        var bObj2 = findBatchInPendingQueue(bIdx2);
-                        if (bObj2) {
-                            silentCopyText(bObj2.text).then(function () {
-                                showToast('Lote ' + bIdx2 + ' copiado: solo pega dentro del chat de WhatsApp.', 'success');
-                            });
-                            markWaBatchAsSent(bIdx2);
-                            setTimeout(function () {
-                                renderWaBatchesModal();
-                            }, 180);
-                        }
-                        return;
-                    }
-                    var copyBtn = ev.target.closest('[data-copy-wa-batch]');
-                    if (copyBtn) {
-                        var bIdx3 = Number(copyBtn.dataset.copyWaBatch);
-                        var bObj3 = findBatchInPendingQueue(bIdx3);
-                        if (bObj3) {
-                            copyTextToClipboard(bObj3.text, 'Texto del Lote ' + bIdx3 + ' copiado al portapapeles.');
-                        }
-                    }
-                }
-
-                if ($('modWaBatches')) {
-                    $('modWaBatches').addEventListener('click', handleWaBatchClickInteraction);
-                }
-
-                if ($('waBatchAutoCopyReturn')) {
-                    $('waBatchAutoCopyReturn').addEventListener('change', function () {
-                        var q = loadPendingWaBatchQueue();
-                        if (q) {
-                            q.autoCopyOnReturn = !!this.checked;
-                            savePendingWaBatchQueue(q);
-                        }
-                    });
-                }
-
-                function tryCloseWaBatchesModal() {
-                    var q = loadPendingWaBatchQueue();
-                    var rem = getRemainingWaBatchesCount(q);
-                    if (rem > 0) {
-                        if (!confirm('Aún faltan ' + rem + ' lote(s) por enviar en WhatsApp para completar tu pedido.\n\nSi cierras, tu cola quedará guardada si vuelves a entrar, pero recomendamos enviar todos los lotes ahora.\n\n¿Seguro que deseas cerrar?')) {
-                            return;
-                        }
-                    } else {
-                        clearPendingWaBatchQueue();
-                    }
-                    closeModal('modWaBatches');
-                }
-
-                if ($('btnCloseWaBatches')) {
-                    $('btnCloseWaBatches').addEventListener('click', tryCloseWaBatchesModal);
-                }
-                if ($('btnCloseWaBatchesTop')) {
-                    $('btnCloseWaBatchesTop').addEventListener('click', tryCloseWaBatchesModal);
-                }
-                if ($('btnClearPendingWaBatches')) {
-                    $('btnClearPendingWaBatches').addEventListener('click', function () {
-                        var q = loadPendingWaBatchQueue();
-                        var rem = getRemainingWaBatchesCount(q);
-                        if (rem > 0 && !confirm('¿Descartar los ' + rem + ' lote(s) pendientes? (El pedido completo ya quedó registrado en la base de datos de la tienda).')) {
-                            return;
-                        }
-                        clearPendingWaBatchQueue();
-                        closeModal('modWaBatches');
-                        showToast('Cola de envío por WhatsApp cerrada.');
-                    });
-                }
-
-                var lastWaReturnNotifyTs = 0;
-                function handleReturnToPendingWaBatches() {
-                    if (!$('modWaBatches') || !$('modWaBatches').classList.contains('open')) return;
-                    var nowTs = Date.now();
-                    if ((nowTs - lastWaReturnNotifyTs) < 1200) return;
-                    lastWaReturnNotifyTs = nowTs;
-                    var q = loadPendingWaBatchQueue();
-                    if (!q) return;
-                    renderWaBatchesModal();
-                    var nextB = getNextPendingWaBatch(q);
-                    if (nextB && q.autoCopyOnReturn !== false) {
-                        silentCopyText(nextB.text);
-                        showToast('Listo para enviar Lote ' + nextB.batchIndex + ' de ' + q.batches.length + '.', 'success');
-                    }
-                }
-                document.addEventListener('visibilitychange', function () {
-                    if (!document.hidden) handleReturnToPendingWaBatches();
-                });
-                window.addEventListener('focus', handleReturnToPendingWaBatches);
 
                 // Generic modal close
                 document.querySelectorAll('[data-close]').forEach(function (btn) {
@@ -9146,25 +8623,12 @@
                 });
                 document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
                     bd.addEventListener('click', function (ev) {
-                        if (ev.target === bd) {
-                            if (bd.id === 'modWaBatches') {
-                                var qRem = getRemainingWaBatchesCount(loadPendingWaBatchQueue());
-                                if (qRem > 0) {
-                                    showToast('Faltan ' + qRem + ' lote(s) por enviar en WhatsApp.', 'error');
-                                    return;
-                                }
-                                clearPendingWaBatchQueue();
-                            }
-                            bd.classList.remove('open');
-                        }
+                        if (ev.target === bd) bd.classList.remove('open');
                     });
                 });
                 document.addEventListener('keydown', function (ev) {
                     if (ev.key === 'Escape') {
-                        document.querySelectorAll('.modal-backdrop.open').forEach(function (m) {
-                            if (m.id === 'modWaBatches' && getRemainingWaBatchesCount(loadPendingWaBatchQueue()) > 0) return;
-                            m.classList.remove('open');
-                        });
+                        document.querySelectorAll('.modal-backdrop.open').forEach(function (m) { m.classList.remove('open'); });
                     }
                 });
 

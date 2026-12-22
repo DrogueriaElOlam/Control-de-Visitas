@@ -2212,7 +2212,7 @@ export default function TiendaVirtualModal({ isOpen, onClose, currentUser, vendo
               <div className="flex items-center gap-2 flex-wrap">
                 <div
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs"
-                  title="Sincronizado en Supabase: limita las líneas por bloque tanto para copiar a MiNegocio como para dividir automáticamente el envío de clientes por WhatsApp"
+                  title="Sincronizado en Supabase: al superar este límite, el mensaje de WhatsApp incluye separadores internos por lote sin alterar la estructura y aquí se copian los bloques exactos para MiNegocio"
                 >
                   <Layers size={13} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
                   <span className="font-bold text-indigo-950 dark:text-indigo-200 whitespace-nowrap">Máx. líneas/lote (WA y MiNegocio):</span>
